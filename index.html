@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MASCHINE OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@300;400&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#03040f;--bg1:#07091a;--bg2:#0c0f20;--bg3:#111428;
+  --c:#00e5ff;--c2:#00b4cc;--m:#ff00aa;--a:#ffaa00;--g:#00ff88;--p:#aa00ff;
+  --t:#e8eaff;--t2:#8890bb;--t3:#3a4060;
+  --bd:rgba(0,229,255,0.1);--bd2:rgba(0,229,255,0.25);
+  --gl:rgba(0,229,255,0.04);
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--t);font-family:'Space Grotesk',sans-serif}
+/* SCROLLBAR */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:2px}
+/* BG FX */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.scanlines{position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.025) 3px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:2;opacity:0.5}
+/* LAYOUT */
+#app{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column}
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:rgba(3,4,15,0.92);border-bottom:1px solid var(--bd);backdrop-filter:blur(20px);flex-shrink:0;position:relative;z-index:10}
+.logo{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.logo-box{width:30px;height:30px;border:1.5px solid var(--c);border-radius:6px;display:grid;place-items:center;position:relative}
+.logo-box::before{content:'';position:absolute;inset:2px;border:1px solid rgba(0,229,255,0.3);border-radius:3px;animation:spinBox 6s linear infinite}
+@keyframes spinBox{to{transform:rotate(360deg)}}
+.logo-dot{width:8px;height:8px;background:var(--c);border-radius:2px;box-shadow:0 0 8px var(--c)}
+.logo-text{font-family:'Orbitron',monospace;font-size:12px;font-weight:700;letter-spacing:3px;color:var(--c);text-shadow:0 0 20px rgba(0,229,255,0.5)}
+.logo-ver{font-size:8px;color:var(--t3);letter-spacing:2px;font-family:'JetBrains Mono',monospace}
+.tnav{display:flex;gap:2px}
+.tnav-btn{padding:5px 12px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--t2);font-family:inherit;font-size:11px;font-weight:600;letter-spacing:0.5px;cursor:pointer;transition:all .2s;text-transform:uppercase;position:relative}
+.tnav-btn:hover{color:var(--c);border-color:var(--bd)}
+.tnav-btn.on{color:var(--c);border-color:var(--c);background:rgba(0,229,255,0.08)}
+.tnav-btn.on::after{content:'';position:absolute;bottom:-1px;left:20%;right:20%;height:1px;background:var(--c);box-shadow:0 0 6px var(--c)}
+.tright{display:flex;align-items:center;gap:12px}
+.online-pip{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 8px var(--g);animation:pip 2s ease infinite}
+@keyframes pip{0%,100%{opacity:1}50%{opacity:.4}}
+.uchip{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 3px;border:1px solid var(--bd);border-radius:20px;cursor:pointer;transition:all .2s}
+.uchip:hover{border-color:var(--bd2);background:var(--gl)}
+.uav{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--c),var(--p));display:grid;place-items:center;font-size:10px;font-weight:700}
+.uname{font-size:11px;color:var(--t2)}
+/* VIEWS */
+.view{flex:1;overflow:hidden;display:none}
+.view.on{display:flex;flex-direction:column;animation:vfade .25s ease}
+@keyframes vfade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+/* ──── HUB ──── */
+.hub{flex:1;overflow-y:auto;padding:28px 24px;max-width:1100px;margin:0 auto;width:100%}
+.hub-head{margin-bottom:20px}
+.hub-h1{font-family:'Orbitron',monospace;font-size:26px;font-weight:900;color:var(--c);letter-spacing:2px;text-transform:uppercase;text-shadow:0 0 30px rgba(0,229,255,0.4)}
+.hub-sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t3);margin-top:5px;letter-spacing:1px}
+.hub-stats{display:flex;gap:12px;margin:18px 0 28px;flex-wrap:wrap}
+.scard{padding:11px 18px;background:var(--bg2);border:1px solid var(--bd);border-radius:8px;min-width:130px;transition:all .2s;cursor:default;position:relative;overflow:hidden}
+.scard::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:0;transition:opacity .3s}
+.scard:hover{border-color:var(--bd2);transform:translateY(-2px)}
+.scard:hover::before{opacity:1}
+.sl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:5px}
+.sv{font-family:'Orbitron',monospace;font-size:22px;font-weight:700}
+.sv.c{color:var(--c)}.sv.m{color:var(--m)}.sv.g{color:var(--g)}.sv.a{color:var(--a)}.sv.p{color:var(--p)}
+/* District cards */
+.dc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-bottom:32px}
+.dc{position:relative;background:var(--bg2);border:1px solid var(--bd);border-radius:14px;overflow:hidden;cursor:pointer;transition:all .35s;transform-style:preserve-3d}
+.dc-bar{height:2px}
+.dc-body{padding:20px}
+.dc-ico{font-size:26px;margin-bottom:10px}
+.dc-row{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:7px}
+.dc-name{font-family:'Orbitron',monospace;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.dc-badge{font-size:9px;padding:3px 7px;border-radius:8px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+.bl{background:rgba(0,255,136,.12);color:var(--g);border:1px solid rgba(0,255,136,.3)}
+.bb{background:rgba(255,170,0,.12);color:var(--a);border:1px solid rgba(255,170,0,.3)}
+.bn{background:rgba(255,0,170,.12);color:var(--m);border:1px solid rgba(255,0,170,.3)}
+.bs{background:rgba(100,100,150,.15);color:var(--t3);border:1px solid rgba(100,100,150,.2)}
+.dc-desc{font-size:12px;color:var(--t2);line-height:1.6;margin-bottom:14px}
+.dc-meta{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--t3)}
+.dc-arr{margin-left:auto;font-size:14px;transition:all .2s}
+.dc:hover{transform:translateY(-4px) rotateX(2deg);border-color:rgba(0,229,255,.3);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.dc:hover .dc-arr{transform:translateX(5px);color:var(--c)}
+.dc.soc{--acc:var(--c)}.dc.gam{--acc:var(--g)}.dc.mac{--acc:var(--a)}.dc.prj{--acc:var(--m)}.dc.vlt{--acc:var(--p)}.dc.bld{--acc:var(--c)}
+.dc:hover{box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 30px rgba(0,229,255,.06)}
+.dc.gam:hover{box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 30px rgba(0,255,136,.07)}
+.dc.mac:hover{box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 30px rgba(255,170,0,.07)}
+.dc.prj:hover{box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 30px rgba(255,0,170,.07)}
+.dc.vlt:hover{box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 30px rgba(170,0,255,.07)}
+.dc-bar{height:2px;background:linear-gradient(90deg,var(--acc,var(--c)),transparent)}
+/* Activity */
+.act-title{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--t3);font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.act-line{flex:1;height:1px;background:linear-gradient(90deg,var(--bd),transparent)}
+.act-feed{display:flex;flex-direction:column;gap:8px}
+.act-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,.02);border:1px solid var(--bd);border-radius:8px;transition:all .2s}
+.act-item:hover{border-color:var(--bd2);background:var(--gl)}
+.act-i{font-size:16px;flex-shrink:0}
+.act-t{font-size:12px;flex:1}
+.act-ts{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t3)}
+.act-pip{width:3px;height:28px;border-radius:2px;flex-shrink:0}
+/* ──── CHAT ──── */
+.chat-wrap{flex:1;display:flex;overflow:hidden}
+.cside{width:250px;border-right:1px solid var(--bd);background:var(--bg1);flex-shrink:0;display:flex;flex-direction:column}
+.cside-hd{padding:14px 16px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between}
+.cside-ttl{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:var(--t3);font-weight:700}
+.cadd{width:22px;height:22px;border:1px solid var(--bd2);border-radius:4px;background:var(--gl);color:var(--c);font-size:14px;cursor:pointer;display:grid;place-items:center;transition:all .2s}
+.cadd:hover{background:rgba(0,229,255,.15)}
+.clist{flex:1;overflow-y:auto}
+.citem{display:flex;align-items:center;gap:9px;padding:10px 14px;cursor:pointer;transition:all .15s;border-bottom:1px solid rgba(255,255,255,.02)}
+.citem:hover{background:var(--gl)}
+.citem.on{background:rgba(0,229,255,.07);border-right:2px solid var(--c)}
+.cav{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0;position:relative}
+.cav.ai{background:linear-gradient(135deg,var(--m),var(--p))}
+.cav.u1{background:linear-gradient(135deg,#0080ff,#00e5ff)}
+.cav.u2{background:linear-gradient(135deg,#ff4400,#ffaa00)}
+.cav.u3{background:linear-gradient(135deg,#00aa44,#00ff88)}
+.cav.u4{background:linear-gradient(135deg,#aa00ff,#ff00aa)}
+.cdot{position:absolute;bottom:1px;right:1px;width:8px;height:8px;border-radius:50%;border:2px solid var(--bg1)}
+.cdot.on{background:var(--g)}.cdot.aw{background:var(--a)}.cdot.off{background:var(--t3)}
+.cinfo{flex:1;min-width:0}
+.cname{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clast{font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmain{flex:1;display:flex;flex-direction:column;background:var(--bg)}
+.chtop{padding:12px 18px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px;background:var(--bg1);flex-shrink:0}
+.chmsgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.msg{display:flex;gap:9px}
+.msg.own{flex-direction:row-reverse}
+.mav{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;flex-shrink:0}
+.mb{max-width:68%;padding:9px 13px;border-radius:12px;font-size:13px;line-height:1.55}
+.mb.oth{background:var(--bg3);border:1px solid var(--bd);border-radius:12px 12px 12px 0}
+.mb.ai{background:linear-gradient(135deg,rgba(255,0,170,.1),rgba(170,0,255,.1));border:1px solid rgba(255,0,170,.2);border-radius:12px 12px 12px 0}
+.mb.own{background:linear-gradient(135deg,rgba(0,229,255,.15),rgba(0,180,200,.08));border:1px solid rgba(0,229,255,.22);border-radius:12px 12px 0 12px}
+.mts{font-size:10px;color:var(--t3);margin-top:4px;text-align:right}
+.msg.own .mts{text-align:left}
+.typing-row{display:flex;gap:5px;padding:9px 13px;background:var(--bg3);border:1px solid var(--bd);border-radius:12px 12px 12px 0;width:fit-content}
+.td{width:5px;height:5px;border-radius:50%;background:var(--t3);animation:td 1.4s ease infinite}
+.td:nth-child(2){animation-delay:.2s}.td:nth-child(3){animation-delay:.4s}
+@keyframes td{0%,80%,100%{transform:scale(1);opacity:.5}40%{transform:scale(1.4);opacity:1}}
+.chin{padding:14px 18px;border-top:1px solid var(--bd);background:var(--bg1);flex-shrink:0}
+.chin-row{display:flex;gap:9px;align-items:flex-end}
+.chinput{flex:1;background:var(--bg2);border:1px solid var(--bd);border-radius:10px;padding:9px 13px;color:var(--t);font-family:inherit;font-size:13px;resize:none;outline:none;max-height:100px;transition:border-color .2s;line-height:1.4}
+.chinput:focus{border-color:var(--c)}
+.chinput::placeholder{color:var(--t3)}
+.sbtn{width:38px;height:38px;border-radius:9px;background:var(--c);border:none;cursor:pointer;display:grid;place-items:center;font-size:14px;transition:all .2s;flex-shrink:0}
+.sbtn:hover{background:var(--c2);transform:scale(1.08)}
+.sbtn:active{transform:scale(.95)}
+/* ──── PROJECTS ──── */
+.sec{flex:1;overflow-y:auto;padding:28px 22px;max-width:1100px;margin:0 auto;width:100%}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.sec-tg h2{font-family:'Orbitron',monospace;font-size:18px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+.sec-tg p{font-size:11px;color:var(--t3);margin-top:3px}
+.btns{display:flex;gap:8px}
+.btn{padding:7px 16px;border-radius:7px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.5px;text-transform:uppercase}
+.btn-p{background:var(--c);color:var(--bg);border:none}.btn-p:hover{background:var(--c2);transform:translateY(-1px)}
+.btn-o{background:transparent;color:var(--c);border:1px solid var(--bd2)}.btn-o:hover{background:var(--gl)}
+.chips{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+.chip{padding:4px 12px;border-radius:16px;border:1px solid var(--bd);background:transparent;color:var(--t3);font-size:10px;cursor:pointer;transition:all .2s;font-family:inherit;text-transform:uppercase;letter-spacing:.5px}
+.chip:hover{border-color:var(--bd2);color:var(--t)}
+.chip.on{border-color:var(--c);color:var(--c);background:rgba(0,229,255,.08)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.pc{background:var(--bg2);border:1px solid var(--bd);border-radius:12px;overflow:hidden;cursor:pointer;transition:all .3s}
+.pc:hover{transform:translateY(-4px);border-color:var(--bd2);box-shadow:0 10px 35px rgba(0,0,0,.5)}
+.pthumb{height:130px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--bd);position:relative;overflow:hidden}
+.pthumb::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(-45deg,transparent,transparent 10px,rgba(255,255,255,.012) 10px,rgba(255,255,255,.012) 11px)}
+.pthumb-inner{position:relative;z-index:1;text-align:center}
+.ptag{font-size:9px;margin-top:5px;padding:2px 7px;border-radius:3px;background:rgba(0,0,0,.5);color:var(--t3);font-family:'JetBrains Mono',monospace;border:1px solid var(--bd)}
+.pb{padding:14px}
+.ptitle{font-weight:700;font-size:14px;margin-bottom:4px}
+.pdesc{font-size:12px;color:var(--t2);line-height:1.5;margin-bottom:11px}
+.ptags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:11px}
+.ptag2{font-size:10px;padding:2px 7px;border-radius:3px;background:rgba(255,255,255,.04);border:1px solid var(--bd);color:var(--t3)}
+.pfoot{display:flex;align-items:center;justify-content:space-between}
+.pstat{display:flex;align-items:center;gap:5px;font-size:11px}
+.psd{width:5px;height:5px;border-radius:50%}
+.psd.live{background:var(--g)}.psd.wip{background:var(--c)}.psd.draft{background:var(--a)}
+.prev-a{font-size:11px;color:var(--c);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+/* ──── MACHINE ──── */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:13px}
+.mc{background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:18px;cursor:pointer;transition:all .3s;position:relative;overflow:hidden}
+.mc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.mc:hover{transform:translateY(-4px);border-color:var(--bd2)}
+.mc-icon{font-size:26px;margin-bottom:10px}
+.mc-name{font-family:'Orbitron',monospace;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+.mc-desc{font-size:12px;color:var(--t2);line-height:1.5;margin-bottom:13px}
+.mc-prog{background:var(--bg3);border-radius:3px;height:4px;overflow:hidden;margin-bottom:7px}
+.mc-bar{height:100%;border-radius:3px;transition:width .6s ease}
+.mc-meta{display:flex;justify-content:space-between;font-size:10px;color:var(--t3)}
+.mc-xp{color:var(--a);font-weight:700}
+/* ──── VAULT ──── */
+.upload-z{border:2px dashed var(--bd2);border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:all .3s;margin-bottom:20px;background:var(--gl);position:relative}
+.upload-z:hover,.upload-z.drag{border-color:var(--c);background:rgba(0,229,255,.05)}
+.upload-z input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.u-ico{font-size:28px;margin-bottom:10px}
+.u-t{font-size:14px;font-weight:600;margin-bottom:4px}
+.u-sub{font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.ac{background:var(--bg2);border:1px solid var(--bd);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .2s}
+.ac:hover{transform:translateY(-2px);border-color:var(--bd2)}
+.ap{height:110px;display:flex;align-items:center;justify-content:center;font-size:34px;background:var(--bg3);position:relative}
+.atb{position:absolute;top:6px;right:6px;font-size:8px;padding:2px 5px;border-radius:3px;font-family:'JetBrains Mono',monospace;font-weight:700;text-transform:uppercase}
+.at-img{background:rgba(0,229,255,.15);color:var(--c)}
+.at-vid{background:rgba(255,0,170,.15);color:var(--m)}
+.at-pdf{background:rgba(255,170,0,.15);color:var(--a)}
+.at-audio{background:rgba(170,0,255,.15);color:var(--p)}
+.at-code{background:rgba(0,255,136,.15);color:var(--g)}
+.abody{padding:9px}
+.aname{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.ameta{font-size:10px;color:var(--t3)}
+/* ap img preview */
+.ap img{width:100%;height:100%;object-fit:cover}
+/* ──── POKEMON ──── */
+.poke-wrap{flex:1;display:flex;overflow:hidden;background:#000}
+/* Overworld */
+#ow-canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.ow-side{width:220px;background:#0a0a0a;border-left:2px solid #333;display:flex;flex-direction:column;flex-shrink:0;font-family:'Press Start 2P',monospace;overflow-y:auto}
+.ow-panel{border-bottom:2px solid #333;padding:10px}
+.ow-panel-t{font-size:7px;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.ow-stat{margin-bottom:10px}
+.ow-stat-name{font-size:8px;color:#fff;margin-bottom:4px}
+.ow-hp-bar{height:8px;background:#300;border:1px solid #555;border-radius:2px;overflow:hidden}
+.ow-hp-fill{height:100%;transition:width .5s;border-radius:2px}
+.ow-stat-nums{font-size:7px;color:#888;margin-top:3px}
+.ow-bag{padding:4px 0}
+.ow-bag-item{display:flex;align-items:center;gap:6px;font-size:7px;color:#ccc;padding:4px 0;border-bottom:1px solid #222}
+.ow-msg{padding:10px;font-size:7px;color:#0f0;line-height:1.7;min-height:80px;border-bottom:2px solid #333}
+.ow-dex{padding:10px;flex:1}
+.ow-dex-entry{display:flex;align-items:center;gap:6px;font-size:7px;color:#ccc;padding:4px 0;border-bottom:1px solid #1a1a1a}
+.ow-dex-img{width:24px;height:24px;image-rendering:pixelated}
+/* Battle screen */
+#battle{position:absolute;inset:0;background:#000;display:none;flex-direction:column;font-family:'Press Start 2P',monospace;z-index:50}
+#battle.on{display:flex}
+.bt-field{flex:1;background:linear-gradient(180deg,#2a4a6a 0%,#3a6a3a 50%,#4a7a4a 100%);position:relative;overflow:hidden;min-height:200px}
+.bt-ground{position:absolute;bottom:0;left:0;right:0;height:40%;background:linear-gradient(180deg,#4a7a4a,#5a8a5a)}
+.bt-pground{position:absolute;bottom:0;left:0;width:50%;height:40%;background:linear-gradient(180deg,#5a8a5a,#6a9a6a)}
+/* Enemy HUD - top left */
+.bt-ehud{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.85);border:2px solid #fff;border-radius:0 8px 8px 8px;padding:6px 10px;min-width:160px}
+.bt-name-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.bt-pname{font-size:8px;color:#fff;font-weight:700}
+.bt-lv{font-size:7px;color:#ff0}
+.bt-hprow{display:flex;align-items:center;gap:5px;margin-bottom:2px}
+.bt-hpl{font-size:7px;color:#0f0;width:12px}
+.bt-hpbg{flex:1;height:6px;background:#600;border:1px solid #fff;border-radius:1px;overflow:hidden}
+.bt-hpfill{height:100%;transition:width .6s ease;border-radius:1px}
+.bt-hpnum{font-size:6px;color:#888;text-align:right;margin-top:2px}
+/* Player HUD - bottom right */
+.bt-phud{position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.85);border:2px solid #fff;border-radius:8px 0 8px 8px;padding:6px 10px;min-width:180px}
+/* Enemy sprite */
+.bt-esprite{position:absolute;top:15px;right:60px;width:96px;height:96px;image-rendering:pixelated;filter:drop-shadow(2px 2px 0 rgba(0,0,0,.5))}
+/* Player sprite */
+.bt-psprite{position:absolute;bottom:35px;left:50px;width:80px;height:80px;image-rendering:pixelated;transform:scaleX(-1)}
+/* Battle intro animation */
+.bt-slide-in{animation:btSlide .4s ease}
+@keyframes btSlide{from{transform:translateX(120px);opacity:0}to{transform:translateX(0);opacity:1}}
+/* Dialog + menu */
+.bt-dialog{background:#e8e0d8;border:4px solid #333;border-radius:0 0 8px 8px;min-height:90px;padding:12px 16px;display:flex;flex-direction:column;justify-content:space-between}
+.bt-text{font-size:9px;color:#222;line-height:1.8;min-height:38px}
+.bt-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bt-mbtn{padding:7px 10px;background:#fff;border:2px solid #333;border-radius:3px;font-family:'Press Start 2P',monospace;font-size:8px;cursor:pointer;transition:all .1s;text-align:left;color:#222}
+.bt-mbtn:hover{background:#ddd}
+.bt-mbtn:active{transform:scale(.96)}
+.bt-moves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bt-move{padding:7px 10px;border:2px solid #333;border-radius:3px;font-family:'Press Start 2P',monospace;font-size:7px;cursor:pointer;text-align:left;transition:all .1s;position:relative}
+.bt-move:hover{filter:brightness(1.15)}
+.bt-move:active{transform:scale(.96)}
+.bt-move-type{font-size:6px;color:rgba(0,0,0,.5);margin-top:4px}
+.bt-move-pp{font-size:6px;position:absolute;top:5px;right:7px;color:rgba(0,0,0,.5)}
+.move-normal{background:#c8c8c8}.move-fire{background:#ff9060}.move-water{background:#6090e0}.move-grass{background:#70c040}.move-electric{background:#f8d030}.move-psychic{background:#f85888}.move-fighting{background:#c03028}.move-poison{background:#a040a0}.move-flying{background:#a890f0}.move-rock{background:#b8a038}.move-ground{background:#e0c068}.move-ice{background:#98d8d8}.move-ghost{background:#705898}.move-dragon{background:#7038f8}.move-bug{background:#a8b820}
+.bt-movebottom{font-size:7px;color:#555;padding:4px 8px;border-top:2px solid #333;margin-top:6px}
+/* Type colors */
+.type-fire{color:#ff6030}.type-water{color:#4060e0}.type-grass{color:#40a020}.type-electric{color:#c8a000}.type-psychic{color:#c01860}.type-normal{color:#888}.type-poison{color:#8020a0}.type-flying{color:#6850c0}.type-bug{color:#7890c0}.type-rock{color:#988018}.type-ground{color:#c09028}.type-ghost{color:#503870}.type-dragon{color:#5020d8}.type-ice{color:#3898a8}.type-fighting{color:#902018}
+/* catch animation */
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes bounce{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-20px) scale(1.1)}60%{transform:translateY(-10px) scale(0.95)}}
+@keyframes flash{0%,100%{opacity:1}50%{opacity:0}}
+.bt-ball{font-size:32px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:60;pointer-events:none}
+/* Starter select */
+#starter-select{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;font-family:'Press Start 2P',monospace;z-index:60}
+#starter-select h2{font-size:12px;color:#fff;text-align:center;line-height:2}
+.starter-row{display:flex;gap:30px}
+.starter-card{cursor:pointer;text-align:center;padding:16px;border:2px solid #333;border-radius:8px;background:#111;transition:all .2s;min-width:100px}
+.starter-card:hover{border-color:#fff;background:#222;transform:translateY(-4px)}
+.starter-card img{width:64px;height:64px;image-rendering:pixelated}
+.starter-card .st-name{font-size:8px;color:#fff;margin-top:8px}
+.starter-card .st-type{font-size:7px;margin-top:4px}
+/* Pokedex panel entries */
+.dex-caught{color:#0f0}.dex-seen{color:#888}
+/* controls hint */
+.ow-ctrl{font-size:7px;color:#555;padding:8px;text-align:center;line-height:2}
+/* MODAL */
+.modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);animation:vfade .2s ease}
+.modal{background:var(--bg1);border:1px solid var(--bd2);border-radius:16px;width:90%;max-width:860px;max-height:88vh;overflow:hidden;display:flex;flex-direction:column}
+.m-hd{padding:14px 18px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between}
+.m-ttl{font-family:'Orbitron',monospace;font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--c)}
+.m-x{width:30px;height:30px;border-radius:5px;border:1px solid var(--bd);background:transparent;color:var(--t3);font-size:17px;cursor:pointer;display:grid;place-items:center;transition:all .2s}
+.m-x:hover{border-color:var(--bd2);color:var(--t)}
+.m-body{flex:1;overflow-y:auto;padding:18px}
+.prev-frame{width:100%;height:380px;border:1px solid var(--bd);border-radius:8px;overflow:hidden;margin-bottom:14px}
+.prev-frame iframe{width:100%;height:100%;border:none;background:#fff}
+.m-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-item{background:var(--bg2);border:1px solid var(--bd);border-radius:8px;padding:11px}
+.m-lbl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.m-val{font-size:13px;font-weight:600}
+/* Lesson modal */
+.lesson-content{font-size:13px;line-height:1.8;color:var(--t2)}
+.lesson-content h3{font-family:'Orbitron',monospace;font-size:13px;font-weight:700;color:var(--c);margin:18px 0 10px;letter-spacing:1px}
+.lesson-content p{margin-bottom:12px}
+.lesson-content ul{margin:8px 0 12px 20px}
+.lesson-content li{margin-bottom:6px}
+.lesson-tip{background:rgba(0,229,255,.07);border:1px solid var(--bd);border-left:3px solid var(--c);border-radius:0 8px 8px 0;padding:12px 14px;margin:12px 0}
+/* Progress bar in lesson */
+.les-prog{margin-top:16px}
+.les-prog-bar{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.les-prog-fill{height:100%;border-radius:3px;background:var(--c);transition:width .4s}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div class="scanlines"></div>
+<div id="app">
+  <!-- TOPBAR -->
+  <nav class="topbar">
+    <div class="logo" onclick="sv('hub')">
+      <div class="logo-box"><div class="logo-dot"></div></div>
+      <div><div class="logo-text">MASCHINE</div><div class="logo-ver">// OS v2.0</div></div>
+    </div>
+    <div class="tnav">
+      <button class="tnav-btn on" id="nb-hub" onclick="sv('hub')">Hub</button>
+      <button class="tnav-btn" id="nb-chat" onclick="sv('chat')">Social</button>
+      <button class="tnav-btn" id="nb-projects" onclick="sv('projects')">Projekte</button>
+      <button class="tnav-btn" id="nb-machine" onclick="sv('machine')">Maschine</button>
+      <button class="tnav-btn" id="nb-vault" onclick="sv('vault')">Vault</button>
+      <button class="tnav-btn" id="nb-game" onclick="sv('game')">⚔ Pokémon</button>
+    </div>
+    <div class="tright">
+      <div class="online-pip"></div>
+      <div class="uchip"><div class="uav">M</div><span class="uname">@maschine</span></div>
+    </div>
+  </nav>
+
+  <!-- ═══ HUB ═══ -->
+  <div id="view-hub" class="view on">
+    <div class="hub">
+      <div class="hub-head">
+        <div class="hub-h1" id="hub-title"></div>
+        <div class="hub-sub">// Alle Systeme online · Wähle deinen Bereich</div>
+      </div>
+      <div class="hub-stats">
+        <div class="scard"><div class="sl">Projekte</div><div class="sv c" data-count="12">0</div></div>
+        <div class="scard"><div class="sl">Assets</div><div class="sv m" data-count="847">0</div></div>
+        <div class="scard"><div class="sl">Kontakte</div><div class="sv g" data-count="24">0</div></div>
+        <div class="scard"><div class="sl">Module</div><div class="sv a" data-count="0" data-text="6/8">6/8</div></div>
+        <div class="scard"><div class="sl">Pokémon gefangen</div><div class="sv p" data-count="0" data-text="0">0</div></div>
+      </div>
+      <div class="dc-grid">
+        <div class="dc soc" onclick="sv('chat')">
+          <div class="dc-bar"></div><div class="dc-body"><div class="dc-ico">💬</div>
+          <div class="dc-row"><div class="dc-name" style="color:var(--c)">Social District</div><span class="dc-badge bl">Live</span></div>
+          <div class="dc-desc">Kontakte, Echtzeit-Chat, KI-Assistent und Presence.</div>
+          <div class="dc-meta"><span><b>24</b> Kontakte</span><span><b>3</b> Online</span><span class="dc-arr">→</span></div></div>
+        </div>
+        <div class="dc gam" onclick="sv('game')">
+          <div class="dc-bar" style="background:linear-gradient(90deg,var(--g),transparent)"></div><div class="dc-body"><div class="dc-ico">🎮</div>
+          <div class="dc-row"><div class="dc-name" style="color:var(--g)">Pokémon Zone</div><span class="dc-badge bl">Live</span></div>
+          <div class="dc-desc">Authentische tile-basierte Pokémon-Welt mit Kämpfen, Fangen und Pokédex.</div>
+          <div class="dc-meta"><span>Lvl <b>12</b></span><span><b>151</b> Pokémon</span><span class="dc-arr">→</span></div></div>
+        </div>
+        <div class="dc mac" onclick="sv('machine')">
+          <div class="dc-bar" style="background:linear-gradient(90deg,var(--a),transparent)"></div><div class="dc-body"><div class="dc-ico">⚙️</div>
+          <div class="dc-row"><div class="dc-name" style="color:var(--a)">Machine District</div><span class="dc-badge bb">Beta</span></div>
+          <div class="dc-desc">Interaktive Lernwelt für Business, Automation, AI-Agenten und Funnels.</div>
+          <div class="dc-meta"><span><b>6</b> Module</span><span><b>2</b> Missionen</span><span class="dc-arr">→</span></div></div>
+        </div>
+        <div class="dc prj" onclick="sv('projects')">
+          <div class="dc-bar" style="background:linear-gradient(90deg,var(--m),transparent)"></div><div class="dc-body"><div class="dc-ico">🌐</div>
+          <div class="dc-row"><div class="dc-name" style="color:var(--m)">Project District</div><span class="dc-badge bl">Live</span></div>
+          <div class="dc-desc">Webseiten, Landingpages, Funnels – alle mit echtem Live-Preview in der App.</div>
+          <div class="dc-meta"><span><b>12</b> Projekte</span><span><b>7</b> Live</span><span class="dc-arr">→</span></div></div>
+        </div>
+        <div class="dc vlt" onclick="sv('vault')">
+          <div class="dc-bar" style="background:linear-gradient(90deg,var(--p),transparent)"></div><div class="dc-body"><div class="dc-ico">🗄️</div>
+          <div class="dc-row"><div class="dc-name" style="color:var(--p)">Vault District</div><span class="dc-badge bl">Live</span></div>
+          <div class="dc-desc">Upload-Zentrale: Bilder, Videos, PDFs, Audio – alles sortierbar und projektbezogen.</div>
+          <div class="dc-meta"><span><b>847</b> Assets</span><span><b>4.2 GB</b></span><span class="dc-arr">→</span></div></div>
+        </div>
+        <div class="dc bld" onclick="sv('projects')">
+          <div class="dc-bar" style="background:linear-gradient(90deg,var(--c),var(--p))"></div><div class="dc-body"><div class="dc-ico">🏗️</div>
+          <div class="dc-row"><div class="dc-name" style="color:var(--c)">Builder Studio</div><span class="dc-badge bn">Neu</span></div>
+          <div class="dc-desc">Code-Editor + Live-Preview direkt in der App. HTML/CSS/JS Sandbox.</div>
+          <div class="dc-meta"><span><b>5</b> Templates</span><span>Live-Code</span><span class="dc-arr">→</span></div></div>
+        </div>
+      </div>
+      <div class="act-title"><span>// Letzte Aktivität</span><div class="act-line"></div></div>
+      <div class="act-feed" id="act-feed"></div>
+    </div>
+  </div>
+
+  <!-- ═══ CHAT ═══ -->
+  <div id="view-chat" class="view">
+    <div class="chat-wrap">
+      <div class="cside">
+        <div class="cside-hd"><span class="cside-ttl">Kontakte</span><button class="cadd">+</button></div>
+        <div class="clist" id="clist"></div>
+      </div>
+      <div class="cmain">
+        <div class="chtop">
+          <div class="cav ai" id="chat-av">KI</div>
+          <div><div style="font-weight:700;font-size:14px" id="chat-pname">KI-Assistent</div><div style="font-size:11px;color:var(--g)">● Online</div></div>
+        </div>
+        <div class="chmsgs" id="chmsgs"></div>
+        <div class="chin">
+          <div class="chin-row">
+            <textarea class="chinput" id="chinput" placeholder="Nachricht schreiben…" rows="1" onkeydown="chatKey(event)"></textarea>
+            <button class="sbtn" onclick="chatSend()">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PROJECTS ═══ -->
+  <div id="view-projects" class="view">
+    <div class="sec">
+      <div class="sec-hd">
+        <div class="sec-tg"><h2 style="color:var(--m)">Project District</h2><p>Webseiten, Landingpages und Tools mit Live-Preview</p></div>
+        <div class="btns"><button class="btn btn-o">Import</button><button class="btn btn-p">+ Neu</button></div>
+      </div>
+      <div class="chips">
+        <button class="chip on" onclick="filterP('all',this)">Alle</button>
+        <button class="chip" onclick="filterP('landing',this)">Landingpages</button>
+        <button class="chip" onclick="filterP('portfolio',this)">Portfolios</button>
+        <button class="chip" onclick="filterP('tool',this)">Tools</button>
+        <button class="chip" onclick="filterP('funnel',this)">Funnels</button>
+      </div>
+      <div class="pgrid" id="pgrid"></div>
+    </div>
+  </div>
+
+  <!-- ═══ MACHINE ═══ -->
+  <div id="view-machine" class="view">
+    <div class="sec">
+      <div class="sec-hd">
+        <div class="sec-tg"><h2 style="color:var(--a)">Machine District</h2><p>Business-Systeme, Automation & Learning</p></div>
+        <div class="btns"><button class="btn btn-o">Missionen</button><button class="btn btn-p">Blueprint</button></div>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:20px;background:var(--bg2);border:1px solid var(--bd);border-radius:10px;padding:14px 18px">
+        <div style="flex:1"><div style="font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:7px">Gesamt-Fortschritt · <span style="color:var(--a)">62%</span></div>
+        <div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden"><div style="height:100%;width:62%;background:linear-gradient(90deg,var(--c),var(--m));border-radius:3px"></div></div></div>
+        <div style="font-family:'Orbitron',monospace;font-size:24px;font-weight:700;color:var(--a)">62%</div>
+      </div>
+      <div class="mgrid" id="mgrid"></div>
+    </div>
+  </div>
+
+  <!-- ═══ VAULT ═══ -->
+  <div id="view-vault" class="view">
+    <div class="sec">
+      <div class="sec-hd">
+        <div class="sec-tg"><h2 style="color:var(--p)">Vault District</h2><p>Asset-Verwaltung & Upload-Zentrale</p></div>
+        <div class="btns"><button class="btn btn-o">Organisieren</button><button class="btn btn-p" onclick="document.getElementById('file-input').click()">+ Upload</button></div>
+      </div>
+      <div class="upload-z" id="upload-z">
+        <input type="file" id="file-input" multiple accept="image/*,video/*,.pdf,audio/*,.js,.html,.css,.zip" onchange="handleFiles(this.files)">
+        <div class="u-ico">📁</div>
+        <div class="u-t">Dateien hier ablegen oder klicken</div>
+        <div class="u-sub" style="margin-top:8px">PNG · JPG · MP4 · PDF · MP3 · JS · HTML · ZIP</div>
+      </div>
+      <div class="chips">
+        <button class="chip on" onclick="filterV('all',this)">Alle (<span id="ac-all">12</span>)</button>
+        <button class="chip" onclick="filterV('image',this)">Bilder</button>
+        <button class="chip" onclick="filterV('video',this)">Videos</button>
+        <button class="chip" onclick="filterV('pdf',this)">PDFs</button>
+        <button class="chip" onclick="filterV('audio',this)">Audio</button>
+        <button class="chip" onclick="filterV('code',this)">Code</button>
+      </div>
+      <div class="vgrid" id="vgrid"></div>
+    </div>
+  </div>
+
+  <!-- ═══ POKEMON GAME ═══ -->
+  <div id="view-game" class="view" style="background:#000;position:relative">
+    <div class="poke-wrap" id="poke-wrap">
+      <canvas id="ow-canvas"></canvas>
+      <div class="ow-side">
+        <div class="ow-panel">
+          <div class="ow-panel-t">Trainer</div>
+          <div class="ow-stat" id="ow-trainer-stat">
+            <div class="ow-stat-name" id="ow-pname">─</div>
+            <div class="ow-hp-bar"><div class="ow-hp-fill" id="ow-hpfill" style="width:100%;background:#0f0"></div></div>
+            <div class="ow-stat-nums" id="ow-hpnum">HP: ─</div>
+          </div>
+        </div>
+        <div class="ow-panel">
+          <div class="ow-panel-t">Items</div>
+          <div class="ow-bag">
+            <div class="ow-bag-item">🔴 Pokéball × <span id="bag-ball">10</span></div>
+            <div class="ow-bag-item">💊 Trank × <span id="bag-potion">5</span></div>
+            <div class="ow-bag-item">💛 Sonderbonbon × <span id="bag-candy">3</span></div>
+          </div>
+        </div>
+        <div class="ow-msg" id="ow-msg">Willkommen in der MASCHINE Welt!<br>Bewege dich mit ↑↓←→<br>Im hohen Gras triffst du wilde Pokémon!</div>
+        <div class="ow-dex" id="ow-dex">
+          <div class="ow-panel-t" style="margin-bottom:8px">Pokédex</div>
+          <div id="dex-list"></div>
+        </div>
+        <div class="ow-ctrl">ARROW KEYS = Laufen<br>ENTER = Aktion</div>
+      </div>
+    </div>
+    <!-- STARTER SELECT -->
+    <div id="starter-select">
+      <h2>Willkommen, Trainer!<br><br>Wähle dein Starter-Pokémon!</h2>
+      <div class="starter-row">
+        <div class="starter-card" onclick="chooseStarter(1,'Bisasam','grass')">
+          <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png" alt="Bisasam">
+          <div class="st-name">BISASAM</div>
+          <div class="st-type type-grass">#001 Grass</div>
+        </div>
+        <div class="starter-card" onclick="chooseStarter(4,'Glumanda','fire')">
+          <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png" alt="Glumanda">
+          <div class="st-name">GLUMANDA</div>
+          <div class="st-type type-fire">#004 Feuer</div>
+        </div>
+        <div class="starter-card" onclick="chooseStarter(7,'Schiggy','water')">
+          <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/7.png" alt="Schiggy">
+          <div class="st-name">SCHIGGY</div>
+          <div class="st-type type-water">#007 Wasser</div>
+        </div>
+      </div>
+    </div>
+    <!-- BATTLE -->
+    <div id="battle">
+      <div class="bt-field" id="bt-field">
+        <div class="bt-ground"></div>
+        <div class="bt-pground"></div>
+        <div class="bt-ehud">
+          <div class="bt-name-row">
+            <span class="bt-pname" id="bt-ename">WILD PIKACHU</span>
+            <span class="bt-lv" id="bt-elv">Lv.20</span>
+          </div>
+          <div class="bt-hprow">
+            <span class="bt-hpl">HP</span>
+            <div class="bt-hpbg"><div class="bt-hpfill" id="bt-ehpfill" style="width:100%;background:#0f0"></div></div>
+          </div>
+          <div class="bt-hpnum" id="bt-ehpnum">100/100</div>
+        </div>
+        <img id="bt-esprite" class="bt-esprite bt-slide-in" src="" alt="">
+        <div class="bt-phud">
+          <div class="bt-name-row">
+            <span class="bt-pname" id="bt-pname2">GLUMANDA</span>
+            <span class="bt-lv" id="bt-plv">Lv.18</span>
+          </div>
+          <div class="bt-hprow">
+            <span class="bt-hpl">HP</span>
+            <div class="bt-hpbg"><div class="bt-hpfill" id="bt-phpfill" style="width:100%;background:#0f0"></div></div>
+          </div>
+          <div class="bt-hpnum" id="bt-phpnum">60/60</div>
+        </div>
+        <img id="bt-psprite" class="bt-psprite" src="" alt="">
+      </div>
+      <div class="bt-dialog">
+        <div class="bt-text" id="bt-text"></div>
+        <div id="bt-actions"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Project Modal -->
+<div class="modal-ov" id="pmodal" style="display:none" onclick="closePM(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="m-hd"><div class="m-ttl" id="pm-title">PROJECT PREVIEW</div><button class="m-x" onclick="closePM()">×</button></div>
+    <div class="m-body">
+      <div class="prev-frame"><iframe id="pm-iframe" sandbox="allow-scripts"></iframe></div>
+      <div class="m-grid" id="pm-meta"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Machine Lesson Modal -->
+<div class="modal-ov" id="lmodal" style="display:none" onclick="closeLM(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="m-hd"><div class="m-ttl" id="lm-title">LEKTION</div><button class="m-x" onclick="closeLM()">×</button></div>
+    <div class="m-body"><div class="lesson-content" id="lm-content"></div></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════
+// PARTICLE BACKGROUND
+// ══════════════════════════════════
+(function(){
+  const c=document.getElementById('bg-canvas');
+  const x=c.getContext('2d');
+  let W,H,pts=[];
+  function resize(){W=c.width=innerWidth;H=c.height=innerHeight;pts=[];for(let i=0;i<80;i++)pts.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.5+.3,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,a:Math.random()*.7+.2})}
+  resize();window.addEventListener('resize',resize);
+  function draw(){x.clearRect(0,0,W,H);pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;x.beginPath();x.arc(p.x,p.y,p.r,0,Math.PI*2);x.fillStyle=`rgba(0,229,255,${p.a*0.5})`;x.fill()});pts.forEach((p,i)=>{pts.slice(i+1).forEach(q=>{const d=Math.hypot(p.x-q.x,p.y-q.y);if(d<120){x.beginPath();x.moveTo(p.x,p.y);x.lineTo(q.x,q.y);x.strokeStyle=`rgba(0,229,255,${(1-d/120)*0.08})`;x.stroke()}})});requestAnimationFrame(draw)}
+  draw();
+})();
+
+// ══════════════════════════════════
+// VIEW SWITCHER
+// ══════════════════════════════════
+function sv(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+  document.querySelectorAll('.tnav-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById('view-'+name).classList.add('on');
+  const nb=document.getElementById('nb-'+name);
+  if(nb)nb.classList.add('on');
+  if(name==='game'&&!gameStarted){}
+}
+
+// ══════════════════════════════════
+// HUB – Typed title + Counter anim
+// ══════════════════════════════════
+(function(){
+  const el=document.getElementById('hub-title');
+  const txt='WORLD HUB';let i=0;
+  function typ(){if(i<=txt.length){el.textContent=txt.slice(0,i)+(i<txt.length?'█':'');i++;setTimeout(typ,80)}}
+  typ();
+  // Animate counters
+  setTimeout(()=>{
+    document.querySelectorAll('.sv[data-count]').forEach(el=>{
+      const target=parseInt(el.dataset.count)||0;
+      if(el.dataset.text){return}
+      let cur=0;const step=Math.ceil(target/40);
+      const t=setInterval(()=>{cur=Math.min(cur+step,target);el.textContent=cur;if(cur>=target)clearInterval(t)},30);
+    });
+  },400);
+})();
+
+// Hub card 3D tilt
+document.querySelectorAll('.dc').forEach(card=>{
+  card.addEventListener('mousemove',e=>{
+    const r=card.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width-.5;
+    const y=(e.clientY-r.top)/r.height-.5;
+    card.style.transform=`translateY(-4px) rotateX(${-y*8}deg) rotateY(${x*8}deg)`;
+  });
+  card.addEventListener('mouseleave',()=>{card.style.transform='';});
+});
+
+// Activity feed
+const acts=[
+  {t:'Projekt "MASCHINE Landing" live',ts:'vor 2 Min',i:'🚀',c:'var(--m)'},
+  {t:'AI Agents Modul auf 90% abgeschlossen',ts:'vor 18 Min',i:'🤖',c:'var(--p)'},
+  {t:'14 neue Assets in den Vault hochgeladen',ts:'vor 1 Std',i:'📁',c:'var(--a)'},
+  {t:'Quest "Content Master" freigeschaltet 🏆',ts:'vor 2 Std',i:'✨',c:'var(--g)'},
+  {t:'Lars Weber hat design-v3.png geteilt',ts:'vor 3 Std',i:'💬',c:'var(--c)'},
+];
+document.getElementById('act-feed').innerHTML=acts.map(a=>`
+  <div class="act-item"><span class="act-i">${a.i}</span><span class="act-t">${a.t}</span><span class="act-ts">${a.ts}</span><div class="act-pip" style="background:${a.c}"></div></div>
+`).join('');
+
+// ══════════════════════════════════
+// CHAT
+// ══════════════════════════════════
+const contacts=[
+  {id:'ai',name:'KI-Assistent',st:'on',cls:'ai',av:'KI',isAI:true,last:'Wie kann ich dir helfen?'},
+  {id:'1',name:'Lars Weber',st:'on',cls:'u1',av:'LW',last:'Design ist fertig 🎨'},
+  {id:'2',name:'Jana Müller',st:'aw',cls:'u2',av:'JM',last:'Merge Request offen'},
+  {id:'3',name:'Tim Koch',st:'off',cls:'u3',av:'TK',last:'Call morgen?'},
+  {id:'4',name:'Sofia Bauer',st:'on',cls:'u4',av:'SB',last:'Sprint Review 14h'},
+];
+let selC=contacts[0];
+const hist={ai:[{f:'ai',t:'Hey! Ich bin dein MASCHINE OS KI-Assistent. 🌸 Was kann ich für dich tun?',ts:'09:41'}]};
+const aiR=[
+  'Ich sehe, dass dein Funnel-Modul bei 65% liegt. Soll ich dir die nächste Lektion vorschlagen?',
+  'Dein Project District hat 7 Live-Projekte. Soll ich einen Blueprint für das 8. erstellen?',
+  'Ich habe analysiert: AI Agents 90%, Content 80%. Du bist auf einem starken Weg! 💪',
+  'Reminder: 3 offene Quests im Pokémon-Bereich. Das gibt zusammen 900 XP.',
+  'Basierend auf deiner Aktivität empfehle ich heute das CRM-Modul. Es liegt bei 30%.',
+  'Dein Content-Flywheel läuft! Noch 2 Lektionen und du schaltest das Blueprint frei.',
+  'Tolles Pokémon gefangen? Das Pokédex-System ist direkt mit deinen Game-Rewards verknüpft! 🎮',
+  'Automation-Tipp: Kombiniere den Funnel-Trigger mit deinem Content-Kalender für maximale Reichweite.',
+];
+let aiIdx=0;
+function renderC(){
+  document.getElementById('clist').innerHTML=contacts.map(c=>`
+    <div class="citem${c.id===selC.id?' on':''}" onclick="selContact('${c.id}')">
+      <div class="cav ${c.cls}">${c.av}<div class="cdot ${c.st}"></div></div>
+      <div class="cinfo"><div class="cname">${c.name}</div><div class="clast">${c.last}</div></div>
+    </div>`).join('');
+}
+function selContact(id){
+  selC=contacts.find(c=>c.id===id);
+  if(!hist[id])hist[id]=[];
+  renderC();renderMsgs();
+  document.getElementById('chat-pname').textContent=selC.name;
+  document.getElementById('chat-av').textContent=selC.av;
+  document.getElementById('chat-av').className='cav '+selC.cls;
+}
+function renderMsgs(){
+  const msgs=hist[selC.id]||[];
+  document.getElementById('chmsgs').innerHTML=msgs.map(m=>{
+    const own=m.f==='user';const ai=m.f==='ai';
+    return `<div class="msg${own?' own':''}">
+      ${!own?`<div class="mav ${selC.cls}">${ai?'KI':selC.av.slice(0,2)}</div>`:''}
+      <div><div class="mb${own?' own':ai?' ai':' oth'}">${m.t}</div><div class="mts">${m.ts}</div></div>
+      ${own?`<div class="mav" style="background:linear-gradient(135deg,var(--g),var(--c))">M</div>`:''}
+    </div>`;
+  }).join('');
+  const c=document.getElementById('chmsgs');c.scrollTop=c.scrollHeight;
+}
+function chatKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();chatSend();}}
+function chatSend(){
+  const inp=document.getElementById('chinput');
+  const t=inp.value.trim();if(!t)return;
+  const now=new Date();const ts=now.getHours()+':'+String(now.getMinutes()).padStart(2,'0');
+  if(!hist[selC.id])hist[selC.id]=[];
+  hist[selC.id].push({f:'user',t,ts});inp.value='';renderMsgs();
+  if(selC.isAI){
+    showTyping();
+    setTimeout(()=>{removeTyping();const r=aiR[aiIdx++%aiR.length];hist['ai'].push({f:'ai',t:r,ts});renderMsgs();},1000+Math.random()*800);
+  } else {
+    setTimeout(()=>{const rs=['👍','Verstanden!','Perfekt!','Top!','Machen wir!','Super, danke!','👌'];hist[selC.id].push({f:'contact',t:rs[Math.floor(Math.random()*rs.length)],ts});renderMsgs();},700+Math.random()*1000);
+  }
+}
+function showTyping(){const c=document.getElementById('chmsgs');const d=document.createElement('div');d.id='typdiv';d.className='msg';d.innerHTML=`<div class="mav ai">KI</div><div class="typing-row"><div class="td"></div><div class="td"></div><div class="td"></div></div>`;c.appendChild(d);c.scrollTop=c.scrollHeight;}
+function removeTyping(){const t=document.getElementById('typdiv');if(t)t.remove();}
+renderC();renderMsgs();
+
+// ══════════════════════════════════
+// PROJECTS
+// ══════════════════════════════════
+const projects=[
+  {id:1,t:'MASCHINE Landing',d:'Hauptlandingpage für die Maschine-Community. Conversion-optimiert.',e:'🚀',type:'landing',st:'live',tags:['HTML','CSS','JS'],col:'#ff00aa',html:`<!DOCTYPE html><html><head><style>body{margin:0;background:#050510;color:#e8eaff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}.hero{max-width:600px;padding:40px}.h1{font-size:48px;font-weight:900;background:linear-gradient(135deg,#00e5ff,#aa00ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:16px}.sub{font-size:18px;color:#8890bb;margin-bottom:32px}.cta{background:#00e5ff;color:#050510;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;border:none;cursor:pointer}</style></head><body><div class="hero"><div class="h1">DIE MASCHINE</div><p class="sub">Dein Business-System. Automatisiert. Skaliert. Live.</p><button class="cta">Jetzt starten →</button></div></body></html>`},
+  {id:2,t:'Automation Blueprint',d:'Interaktive Blueprint-Seite für Automatisierungs-Flows.',e:'⚙️',type:'tool',st:'live',tags:['React','Framer'],col:'#ffaa00',html:`<!DOCTYPE html><html><head><style>body{margin:0;background:#0a0a0a;color:#fff;font-family:monospace;padding:30px}h1{color:#ffaa00;font-size:24px;margin-bottom:20px}.flow{display:flex;flex-direction:column;gap:10px}.step{background:#111;border:1px solid #ffaa00;border-radius:8px;padding:14px;display:flex;align-items:center;gap:12px}.ico{font-size:24px}.arrow{color:#ffaa00;text-align:center;font-size:20px}</style></head><body><h1>⚙ Automation Blueprint</h1><div class="flow"><div class="step"><span class="ico">📥</span><div><b>Trigger</b><br><small>Lead kommt rein</small></div></div><div class="arrow">↓</div><div class="step"><span class="ico">🤖</span><div><b>KI-Analyse</b><br><small>Segmentierung & Score</small></div></div><div class="arrow">↓</div><div class="step"><span class="ico">📧</span><div><b>Email Sequence</b><br><small>7-Mail Follow-up</small></div></div><div class="arrow">↓</div><div class="step"><span class="ico">💰</span><div><b>Conversion</b><br><small>Angebot & Abschluss</small></div></div></div></body></html>`},
+  {id:3,t:'Creator Portfolio',d:'Personal Portfolio mit animiertem Hero und Projektgrid.',e:'✨',type:'portfolio',st:'live',tags:['HTML','CSS'],col:'#00e5ff',html:`<!DOCTYPE html><html><head><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#030310;color:#fff;font-family:sans-serif;min-height:100vh}.hero{padding:60px 40px;text-align:center}.name{font-size:56px;font-weight:900;letter-spacing:-2px}.tagline{color:#8890bb;font-size:18px;margin-top:12px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0 40px 40px}.card{background:#0c0f20;border:1px solid rgba(0,229,255,.15);border-radius:12px;padding:20px;cursor:pointer}.card:hover{border-color:rgba(0,229,255,.4);transform:translateY(-3px);transition:all .2s}.ci{font-size:28px;margin-bottom:8px}.ct{font-weight:700}</style></head><body><div class="hero"><div class="name">@MASCHINE</div><div class="tagline">Builder · Creator · Automator</div></div><div class="grid"><div class="card"><div class="ci">🚀</div><div class="ct">Funnels</div></div><div class="card"><div class="ci">🤖</div><div class="ct">AI Tools</div></div><div class="card"><div class="ci">📊</div><div class="ct">Analytics</div></div><div class="card"><div class="ci">💬</div><div class="ct">Community</div></div><div class="card"><div class="ci">⚡</div><div class="ct">Automation</div></div><div class="card"><div class="ci">🎯</div><div class="ct">Coaching</div></div></div></body></html>`},
+  {id:4,t:'AI Funnel v2',d:'High-converting Funnel für den KI-Kurs. A/B getestet.',e:'🎯',type:'funnel',st:'live',tags:['HTML','JS'],col:'#aa00ff',html:`<!DOCTYPE html><html><head><style>body{margin:0;background:#06020f;color:#fff;font-family:sans-serif;text-align:center;padding:40px 20px}.badge{background:#aa00ff;color:#fff;padding:6px 18px;border-radius:20px;font-size:12px;font-weight:700;display:inline-block;margin-bottom:24px}.h{font-size:42px;font-weight:900;line-height:1.1;margin-bottom:16px}.sub{color:#bbb;font-size:16px;margin-bottom:32px;max-width:480px;margin-left:auto;margin-right:auto}.boxes{display:flex;gap:12px;justify-content:center;margin-bottom:32px;flex-wrap:wrap}.box{background:#111;border:1px solid #333;border-radius:8px;padding:16px 20px;font-size:14px}.cta{background:linear-gradient(135deg,#aa00ff,#ff00aa);color:#fff;padding:16px 40px;border-radius:10px;font-size:18px;font-weight:700;border:none;cursor:pointer;width:100%;max-width:400px}</style></head><body><div class="badge">⚡ LIVE-WEBINAR</div><h1 class="h">Wie ich mit KI<br>€10.000/Monat verdiene</h1><p class="sub">Ohne Erfahrung. Ohne Team. 100% automatisiert.</p><div class="boxes"><div class="box">✓ Sofort umsetzbar</div><div class="box">✓ Kein Tech-Wissen</div><div class="box">✓ Bewiesenes System</div></div><button class="cta">Jetzt kostenlos anmelden →</button></body></html>`},
+  {id:5,t:'Commerce Hub',d:'E-Commerce Frontend für digitale Produkte.',e:'🛒',type:'tool',st:'wip',tags:['React','Stripe'],col:'#00ff88',html:'<h1>WIP</h1>'},
+  {id:6,t:'Content Dashboard',d:'Analytics und Content-Kalender in einem Interface.',e:'📊',type:'tool',st:'draft',tags:['React','D3'],col:'#ff4466',html:'<h1>Draft</h1>'},
+];
+let pFilter='all';
+function renderP(){
+  const f=pFilter==='all'?projects:projects.filter(p=>p.type===pFilter);
+  document.getElementById('pgrid').innerHTML=f.map(p=>`
+    <div class="pc" onclick="openP(${p.id})">
+      <div class="pthumb" style="background:linear-gradient(135deg,${p.col}20,var(--bg))">
+        <div class="pthumb-inner"><div style="font-size:40px">${p.e}</div><div class="ptag">${p.tags[0]}</div></div>
+      </div>
+      <div class="pb">
+        <div class="ptitle">${p.t}</div>
+        <div class="pdesc">${p.d}</div>
+        <div class="ptags">${p.tags.map(t=>`<span class="ptag2">${t}</span>`).join('')}</div>
+        <div class="pfoot">
+          <div class="pstat"><div class="psd ${p.st}"></div><span style="color:var(--t3);font-size:11px">${p.st==='live'?'Live':p.st==='wip'?'In Arbeit':'Entwurf'}</span></div>
+          <span class="prev-a">Preview →</span>
+        </div>
+      </div>
+    </div>`).join('');
+}
+function filterP(f,el){pFilter=f;document.querySelectorAll('#view-projects .chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');renderP();}
+function openP(id){
+  const p=projects.find(x=>x.id===id);
+  document.getElementById('pm-title').textContent=p.t.toUpperCase();
+  const iframe=document.getElementById('pm-iframe');
+  const blob=new Blob([p.html],{type:'text/html'});
+  iframe.src=URL.createObjectURL(blob);
+  document.getElementById('pm-meta').innerHTML=`
+    <div class="m-item"><div class="m-lbl">Typ</div><div class="m-val">${p.type}</div></div>
+    <div class="m-item"><div class="m-lbl">Status</div><div class="m-val" style="color:${p.st==='live'?'var(--g)':p.st==='wip'?'var(--c)':'var(--a)'}">${p.st==='live'?'● Live':p.st==='wip'?'● In Arbeit':'● Entwurf'}</div></div>
+    <div class="m-item"><div class="m-lbl">Tech-Stack</div><div class="m-val" style="font-size:12px">${p.tags.join(' · ')}</div></div>
+    <div class="m-item"><div class="m-lbl">Aktionen</div><div style="display:flex;gap:8px;margin-top:6px"><button class="btn btn-p" style="font-size:10px;padding:6px 12px">Editor</button><button class="btn btn-o" style="font-size:10px;padding:6px 12px">Deploy</button></div></div>`;
+  document.getElementById('pmodal').style.display='flex';
+}
+function closePM(e){if(!e||e.target===document.getElementById('pmodal'))document.getElementById('pmodal').style.display='none';}
+renderP();
+
+// ══════════════════════════════════
+// MACHINE
+// ══════════════════════════════════
+const mods=[
+  {id:'cnt',name:'Content Engine',desc:'Systematisch Content erstellen, repurposen und distribuieren.',e:'✍️',prog:80,xp:320,acc:'var(--c)',cl:12,dn:9,
+   lesson:`<h3>Das Content-Flywheel</h3><p>Ein Content-Flywheel ist ein System, bei dem jedes Stück Content mehrere Outputs generiert. Du erstellst <b>1 Kern-Asset</b> – daraus entstehen 10-20 kleinere Inhalte.</p><div class="lesson-tip"><b>💡 Tipp:</b> Starte mit einem langen YouTube-Video und schneide es in 5 Shorts, 10 Tweets und 3 LinkedIn-Posts.</div><h3>Die 3 Ebenen</h3><ul><li><b>Pillar Content:</b> Long-form (Podcast, YouTube, Blog)</li><li><b>Secondary:</b> Clips, Zitate, Karussells</li><li><b>Micro:</b> Stories, Tweets, Reels</li></ul><p>Mit diesem System produzierst du 30x mehr Content bei gleichem Aufwand.</p><div class="les-prog"><div style="font-size:11px;color:var(--t3);margin-bottom:6px">Lektion 9/12 · 80% abgeschlossen</div><div class="les-prog-bar"><div class="les-prog-fill" style="width:80%"></div></div></div>`},
+  {id:'fnl',name:'Funnel Architektur',desc:'Funnels aufbauen, testen und auf Konversion optimieren.',e:'🎯',prog:65,xp:260,acc:'var(--m)',cl:8,dn:5,
+   lesson:`<h3>Warum 99% der Funnels scheitern</h3><p>Der häufigste Fehler: Menschen bauen ihren Funnel, bevor sie ihren <b>Kunden kennen</b>. Ein Funnel ist kein Werkzeug – er ist die Antwort auf eine tiefe menschliche Psychologie.</p><div class="lesson-tip"><b>💡 Framework:</b> Awareness → Interest → Decision → Action (AIDA)</div><h3>Die 3 kritischen Metriken</h3><ul><li><b>CTR (Click-Through-Rate):</b> Ziel >3%</li><li><b>Opt-in Rate:</b> Ziel >40%</li><li><b>Show-up Rate (Webinar):</b> Ziel >30%</li></ul><p>Optimiere immer nur <b>eine Variable</b> gleichzeitig. A/B Tests mit zwei Variablen geben kein klares Signal.</p><div class="les-prog"><div style="font-size:11px;color:var(--t3);margin-bottom:6px">Lektion 5/8 · 65% abgeschlossen</div><div class="les-prog-bar"><div class="les-prog-fill" style="width:65%;background:var(--m)"></div></div></div>`},
+  {id:'aut',name:'Automation Systems',desc:'Workflows, Trigger und AI-gestützte Automatisierungen.',e:'⚡',prog:45,xp:180,acc:'var(--a)',cl:10,dn:4,
+   lesson:`<h3>Automation-Stack 2025</h3><p>Die beste Automation läuft, wenn du schläfst. Hier sind die 5 Tools, die jeder braucht:</p><ul><li><b>Make.com:</b> Workflow-Builder für komplexe Logiken</li><li><b>Zapier:</b> Einfache 2-Step-Automationen</li><li><b>n8n:</b> Open-Source, selbst gehostet</li><li><b>Instantly.ai:</b> Email-Outreach</li><li><b>Clay:</b> Lead-Enrichment</li></ul><div class="lesson-tip"><b>💡 Goldene Regel:</b> Automatisiere erst, wenn du den Prozess 10x manuell gemacht hast.</div><div class="les-prog"><div style="font-size:11px;color:var(--t3);margin-bottom:6px">Lektion 4/10 · 45% abgeschlossen</div><div class="les-prog-bar"><div class="les-prog-fill" style="width:45%;background:var(--a)"></div></div></div>`},
+  {id:'ai',name:'AI Agents',desc:'KI-Agenten für Vertrieb, Support und Content-Erstellung.',e:'🤖',prog:90,xp:360,acc:'var(--p)',cl:6,dn:5,
+   lesson:`<h3>AI Agents: Das Ende manueller Arbeit</h3><p>Ein AI Agent ist ein System, das <b>selbstständig Entscheidungen trifft</b> und Aufgaben ausführt. Nicht nur Text generieren – sondern Aktionen.</p><h3>Architektur eines Agenten</h3><ul><li><b>Perceive:</b> Input aus der Welt empfangen</li><li><b>Reason:</b> Entscheidung treffen (LLM)</li><li><b>Act:</b> Tool aufrufen, API triggern, Datei erstellen</li><li><b>Reflect:</b> Ergebnis evaluieren, nächster Schritt</li></ul><div class="lesson-tip"><b>🔥 Pro-Tipp:</b> Combiniere GPT-4o + Web-Suche + CRM-Zugriff = dein persönlicher Vertriebs-Agent.</div><div class="les-prog"><div style="font-size:11px;color:var(--t3);margin-bottom:6px">Lektion 5/6 · 90% abgeschlossen</div><div class="les-prog-bar"><div class="les-prog-fill" style="width:90%;background:var(--p)"></div></div></div>`},
+  {id:'com',name:'Commerce Layer',desc:'Digitale Produkte, Pricing, Upsells und Payment-Flows.',e:'💰',prog:55,xp:220,acc:'var(--g)',cl:9,dn:5,
+   lesson:`<h3>Digitale Produkte 2025</h3><p>Der größte Hebel: <b>Einmal erstellen, unendlich verkaufen</b>. Digitale Produkte haben 90%+ Marge.</p><h3>Produkt-Ladder</h3><ul><li><b>Lead Magnet:</b> Kostenlos (Audience aufbauen)</li><li><b>Tripwire:</b> €7-47 (Trust aufbauen)</li><li><b>Core Offer:</b> €200-2.000 (Hauptprodukt)</li><li><b>High Ticket:</b> €3.000-20.000 (1:1 oder Mastermind)</li></ul><div class="lesson-tip"><b>💡 Strategie:</b> Baue zuerst das High-Ticket. Dann alles darunter als "Zugang zum Ergebnis".</div><div class="les-prog"><div style="font-size:11px;color:var(--t3);margin-bottom:6px">Lektion 5/9 · 55% abgeschlossen</div><div class="les-prog-bar"><div class="les-prog-fill" style="width:55%;background:var(--g)"></div></div></div>`},
+  {id:'crm',name:'CRM & Netzwerk',desc:'Kontakte, Pipeline und Beziehungsmanagement systematisieren.',e:'🤝',prog:30,xp:120,acc:'var(--c)',cl:7,dn:2,
+   lesson:`<h3>Warum dein Netzwerk dein Networth ist</h3><p>Ein gutes CRM ist kein Tool – es ist eine <b>Denkweise</b>. Du systematisierst Beziehungen, ohne Menschlichkeit zu verlieren.</p><h3>Die 3 CRM-Listen, die zählen</h3><ul><li><b>Top 25:</b> Wöchentlicher Check-in</li><li><b>Top 100:</b> Monatlicher Touch</li><li><b>Watch List:</b> Aufsteigende Personen, die du im Blick haben willst</li></ul><div class="lesson-tip"><b>💡 Tool-Empfehlung:</b> Clay.com für Enrichment + Notion als persönliches CRM. Einfach, mächtig, skalierbar.</div><div class="les-prog"><div style="font-size:11px;color:var(--t3);margin-bottom:6px">Lektion 2/7 · 30% abgeschlossen</div><div class="les-prog-bar"><div class="les-prog-fill" style="width:30%"></div></div></div>`},
+];
+function renderM(){
+  document.getElementById('mgrid').innerHTML=mods.map(m=>`
+    <div class="mc" style="--macc:${m.acc}" onclick="openLesson('${m.id}')">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${m.acc},transparent)"></div>
+      <div class="mc-icon">${m.e}</div>
+      <div class="mc-name" style="color:${m.acc}">${m.name}</div>
+      <div class="mc-desc">${m.desc}</div>
+      <div class="mc-prog"><div class="mc-bar" style="width:${m.prog}%;background:${m.acc}"></div></div>
+      <div class="mc-meta"><span>${m.dn}/${m.cl} Lektionen</span><span class="mc-xp">+${m.xp} XP</span></div>
+    </div>`).join('');
+}
+function openLesson(id){
+  const m=mods.find(x=>x.id===id);
+  document.getElementById('lm-title').textContent=m.name.toUpperCase();
+  document.getElementById('lm-content').innerHTML=m.lesson;
+  document.getElementById('lmodal').style.display='flex';
+}
+function closeLM(e){if(!e||e.target===document.getElementById('lmodal'))document.getElementById('lmodal').style.display='none';}
+renderM();
+
+// ══════════════════════════════════
+// VAULT
+// ══════════════════════════════════
+let assets=[
+  {n:'hero-banner.png',ty:'image',sz:'2.4 MB',e:'🖼️',preview:null},
+  {n:'intro-video.mp4',ty:'video',sz:'84 MB',e:'🎬',preview:null},
+  {n:'maschine-guide.pdf',ty:'pdf',sz:'1.2 MB',e:'📄',preview:null},
+  {n:'lo-fi-track.mp3',ty:'audio',sz:'6.8 MB',e:'🎵',preview:null},
+  {n:'automation-script.js',ty:'code',sz:'48 KB',e:'📝',preview:null},
+  {n:'brand-kit.zip',ty:'code',sz:'12 MB',e:'📦',preview:null},
+  {n:'testimonial.mp4',ty:'video',sz:'112 MB',e:'🎬',preview:null},
+  {n:'profile-photo.jpg',ty:'image',sz:'0.8 MB',e:'🖼️',preview:null},
+  {n:'sales-deck.pdf',ty:'pdf',sz:'3.1 MB',e:'📊',preview:null},
+  {n:'bg-music.mp3',ty:'audio',sz:'8.4 MB',e:'🎵',preview:null},
+  {n:'landing-page.html',ty:'code',sz:'24 KB',e:'💻',preview:null},
+  {n:'og-image.png',ty:'image',sz:'0.4 MB',e:'🖼️',preview:null},
+];
+let vFilter='all';
+function tyClass(ty){return{image:'at-img',video:'at-vid',pdf:'at-pdf',audio:'at-audio',code:'at-code'}[ty]||'at-code';}
+function renderV(){
+  const f=vFilter==='all'?assets:assets.filter(a=>a.ty===vFilter);
+  document.getElementById('vgrid').innerHTML=f.map(a=>`
+    <div class="ac"><div class="ap">
+      ${a.preview?`<img src="${a.preview}" alt="${a.n}" style="width:100%;height:100%;object-fit:cover">`:`<span>${a.e}</span>`}
+      <span class="atb ${tyClass(a.ty)}">${a.ty}</span>
+    </div><div class="abody"><div class="aname">${a.n}</div><div class="ameta">${a.sz}</div></div></div>`).join('');
+}
+function filterV(f,el){vFilter=f;document.querySelectorAll('#view-vault .chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');renderV();}
+function handleFiles(files){
+  Array.from(files).forEach(file=>{
+    const ty=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':file.name.endsWith('.pdf')?'pdf':'code';
+    const sz=(file.size/1048576).toFixed(1)+' MB';
+    const asset={n:file.name,ty,sz,e:{image:'🖼️',video:'🎬',audio:'🎵',pdf:'📄',code:'💻'}[ty]||'📁',preview:null};
+    if(ty==='image'){const r=new FileReader();r.onload=e=>{asset.preview=e.target.result;renderV();};r.readAsDataURL(file);}
+    assets.unshift(asset);renderV();
+    document.getElementById('ac-all').textContent=assets.length;
+  });
+}
+// Drag & drop
+const uz=document.getElementById('upload-z');
+uz.addEventListener('dragover',e=>{e.preventDefault();uz.classList.add('drag');});
+uz.addEventListener('dragleave',()=>uz.classList.remove('drag'));
+uz.addEventListener('drop',e=>{e.preventDefault();uz.classList.remove('drag');handleFiles(e.dataTransfer.files);});
+renderV();
+
+// ══════════════════════════════════
+// POKÉMON GAME ENGINE
+// ══════════════════════════════════
+const TS=32; // tile size px
+const MAPW=30,MAPH=25;
+const VIEWW=15,VIEWH=13; // tiles visible
+
+// 0=path 1=tall-grass 2=water 3=tree/wall 4=house 5=flower 6=sand
+const MAP=[
+  [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+  [3,0,0,0,0,5,5,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3],
+  [3,0,4,4,0,0,0,0,0,0,0,0,3,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,3],
+  [3,0,4,4,0,1,1,1,0,0,0,0,3,0,0,1,1,1,1,0,2,2,2,0,0,0,0,0,0,3],
+  [3,0,0,0,0,1,1,1,0,0,0,0,0,0,0,1,1,1,1,0,2,2,2,0,0,0,0,0,0,3],
+  [3,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,0,3,3,0,0,3],
+  [3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,3],
+  [3,0,0,5,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3],
+  [3,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,3],
+  [3,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,3],
+  [3,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,4,4,0,0,3],
+  [3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,0,0,3],
+  [3,0,0,3,3,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,3],
+  [3,0,0,3,3,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,3],
+  [3,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,3],
+  [3,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,3],
+  [3,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,3],
+  [3,0,0,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3],
+  [3,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3],
+  [3,2,2,2,2,0,3,3,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,2,2,2,3],
+  [3,2,2,2,2,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,2,2,2,3],
+  [3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3],
+  [3,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,3],
+  [3,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,3],
+  [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+];
+const PNAMES=['Bisasam','Bisaknosp','Bisaflor','Glumanda','Glutexo','Glurak','Schiggy','Schillok','Turtok','Raupy','Safcon','Smettbo','Hornliu','Kokuna','Bibor','Taubsi','Tauboga','Tauboss','Rattfratz','Rattikarl','Habitak','Ibitak','Rettan','Arbok','Pikachu','Raichu','Sandan','Sandamer','Nidoran♀','Nidorina','Nidoqueen','Nidoran♂','Nidorino','Nidoking','Piepi','Pixi','Vulpix','Vulnona','Pummeluff','Knuddeluff','Zubat','Golbat','Myrapla','Duflor','Blubber','Paras','Parasek','Bluzuk','Omot','Digda','Digdri','Mauzi','Snobilikat','Enton','Entoron','Menki','Rasaff','Fukano','Arkani','Quapsel','Quaputzi','Quappo','Abra','Kadabra','Simsala','Machollo','Machoke','Machomei','Knofensa','Ultrigaria','Sarzenia','Tentacha','Tentoxa','Kleinstein','Georok','Geowaz','Ponita','Gallopa','Flegmon','Lahmus','Magnetilo','Magneton','Porenta','Doduo','Dodri','Jurob','Jugong','Sleima','Sleimok','Muschas','Austos','Nebulak','Alpollo','Gengar','Onix','Traumato','Hypno','Krabby','Kingler','Voltobal','Lektrobal','Ohnha','Kokowei','Tragosso','Knogga','Kicklee','Nockchan','Schlurp','Smogon','Smogmog','Rihorn','Rizeros','Chaneira','Tangela','Kangama','Seeper','Seemon','Goldini','Golking','Sterndu','Starmie','Pantimos','Sichlor','Rossana','Elektek','Magmar','Pinsir','Tauros','Karpador','Garados','Lapras','Ditto','Evoli','Aquana','Blitza','Flamara','Porygon','Amonitas','Amoroso','Kabuto','Kabutops','Aerodactyl','Relaxo','Arktos','Zapdos','Lavados','Dratini','Dragonir','Dragoran','Mewtu','Mew'];
+function getType(id){
+  const m={1:'grass',2:'grass',3:'grass',4:'fire',5:'fire',6:'fire',7:'water',8:'water',9:'water',10:'bug',11:'bug',12:'bug',13:'bug',14:'bug',15:'bug',16:'normal',17:'normal',18:'flying',19:'normal',20:'normal',21:'normal',22:'flying',23:'poison',24:'poison',25:'electric',26:'electric',27:'ground',28:'ground',29:'poison',30:'poison',31:'poison',32:'poison',33:'poison',34:'poison',35:'normal',36:'normal',37:'fire',38:'fire',39:'normal',40:'normal',41:'poison',42:'poison',43:'grass',44:'grass',45:'grass',46:'bug',47:'bug',48:'bug',49:'bug',50:'ground',51:'ground',52:'normal',53:'normal',54:'water',55:'water',56:'fighting',57:'fighting',58:'fire',59:'fire',60:'water',61:'water',62:'water',63:'psychic',64:'psychic',65:'psychic',66:'fighting',67:'fighting',68:'fighting',69:'grass',70:'grass',71:'grass',72:'water',73:'water',74:'rock',75:'rock',76:'rock',77:'fire',78:'fire',79:'water',80:'water',81:'electric',82:'electric',83:'normal',84:'normal',85:'normal',86:'water',87:'water',88:'poison',89:'poison',90:'water',91:'water',92:'ghost',93:'ghost',94:'ghost',95:'rock',96:'psychic',97:'psychic',98:'water',99:'water',100:'electric',101:'electric',102:'grass',103:'grass',104:'ground',105:'ground',106:'fighting',107:'fighting',108:'normal',109:'poison',110:'poison',111:'ground',112:'ground',113:'normal',114:'grass',115:'normal',116:'water',117:'water',118:'water',119:'water',120:'water',121:'water',122:'psychic',123:'bug',124:'ice',125:'electric',126:'fire',127:'bug',128:'normal',129:'water',130:'water',131:'water',132:'normal',133:'normal',134:'water',135:'electric',136:'fire',137:'normal',138:'water',139:'water',140:'water',141:'water',142:'flying',143:'normal',144:'ice',145:'electric',146:'fire',147:'dragon',148:'dragon',149:'dragon',150:'psychic',151:'psychic'};
+  return m[id]||'normal';
+}
+const MOVES_DB={
+  'Tackle':{ty:'normal',pwr:40,pp:35,maxpp:35},
+  'Scratch':{ty:'normal',pwr:40,pp:35,maxpp:35},
+  'Growl':{ty:'normal',pwr:0,pp:40,maxpp:40,eff:'lower_atk'},
+  'Ember':{ty:'fire',pwr:40,pp:25,maxpp:25},
+  'Glut':{ty:'fire',pwr:65,pp:15,maxpp:15},
+  'Wasserkanone':{ty:'water',pwr:40,pp:25,maxpp:25},
+  'Rankenhieb':{ty:'grass',pwr:35,pp:25,maxpp:25},
+  'Klingenpflanze':{ty:'grass',pwr:55,pp:25,maxpp:25},
+  'Blitzschlag':{ty:'electric',pwr:40,pp:30,maxpp:30},
+  'Konfusion':{ty:'psychic',pwr:50,pp:25,maxpp:25},
+  'Flügelschlag':{ty:'flying',pwr:60,pp:35,maxpp:35},
+  'Giftstachel':{ty:'poison',pwr:0,pp:35,maxpp:35,eff:'poison'},
+  'Bumerang':{ty:'normal',pwr:65,pp:20,maxpp:20},
+  'Bodycheck':{ty:'normal',pwr:85,pp:15,maxpp:15},
+  'Kratzer':{ty:'normal',pwr:40,pp:35,maxpp:35},
+  'Blätterschauer':{ty:'grass',pwr:55,pp:25,maxpp:25},
+};
+function getMoves(type){
+  const sets={fire:['Ember','Scratch','Growl','Kratzer'],water:['Wasserkanone','Tackle','Growl','Bumerang'],grass:['Rankenhieb','Growl','Klingenpflanze','Tackle'],electric:['Blitzschlag','Tackle','Growl','Bumerang'],psychic:['Konfusion','Tackle','Bodycheck','Growl'],bug:['Tackle','Kratzer','Bumerang','Growl'],poison:['Giftstachel','Tackle','Bodycheck','Growl'],flying:['Flügelschlag','Tackle','Bumerang','Growl'],normal:['Tackle','Scratch','Growl','Bumerang'],fighting:['Bodycheck','Tackle','Kratzer','Bumerang'],rock:['Tackle','Bodycheck','Bumerang','Growl'],ground:['Tackle','Bodycheck','Bumerang','Growl'],water2:['Wasserkanone','Bumerang','Tackle','Growl'],ghost:['Konfusion','Tackle','Bodycheck','Growl'],dragon:['Tackle','Bodycheck','Bumerang','Blätterschauer'],ice:['Tackle','Bodycheck','Bumerang','Growl']};
+  return (sets[type]||sets.normal).map(n=>({name:n,...MOVES_DB[n]}));
+}
+function typeEff(atk,def){
+  const s={fire:{grass:2,ice:2,water:0.5,fire:0.5,rock:0.5},water:{fire:2,rock:2,ground:2,water:0.5,grass:0.5},grass:{water:2,rock:2,ground:2,fire:0.5,grass:0.5,bug:0.5},electric:{water:2,flying:2,electric:0.5,grass:0.5,ground:0},psychic:{fighting:2,poison:2,psychic:0.5},poison:{grass:2,fairy:2,poison:0.5,ground:0,rock:0.5},flying:{grass:2,fighting:2,bug:2,electric:0.5,rock:0.5},bug:{grass:2,psychic:2,fire:0.5,flying:0.5,fighting:0.5},ghost:{psychic:2,ghost:2,dark:0.5},rock:{fire:2,flying:2,bug:2,ice:2,water:0.5,grass:0.5},ground:{fire:2,electric:2,rock:2,grass:0.5,flying:0}};
+  return (s[atk]&&s[atk][def])??1;
+}
+
+// Game state
+let gameStarted=false;
+let player={tx:14,ty:12,dir:0,steps:0,moving:false,frame:0};// dir: 0=down,1=up,2=left,3=right
+let cam={x:0,y:0};
+let starterPoke=null;
+let party=[];
+let pokedex={caught:{},seen:{}};
+let bag={ball:10,potion:5,candy:3};
+let inBattle=false;
+let wildPoke=null;
+let turnActive=false;
+let grassSteps=0;
+let gameCanvas,ctx;
+let animFrame=0,waterAnim=0;
+let keys={};
+let moveDelay=0;
+const POKE_COLORS={'fire':'#ff4400','water':'#0044ff','grass':'#006600','electric':'#cc8800','psychic':'#880088','bug':'#448844','poison':'#660066','flying':'#4466aa','rock':'#887744','ground':'#aa8833','ghost':'#443366','dragon':'#3300cc','ice':'#2299aa','normal':'#888888','fighting':'#882200'};
+
+function chooseStarter(id,name,type){
+  const moves=getMoves(type);
+  starterPoke={id,name,type,moves,level:18,maxHp:60,hp:60,exp:0,expNext:100,atk:12,def:8};
+  party=[starterPoke];
+  document.getElementById('starter-select').style.display='none';
+  gameStarted=true;
+  initGame();
+}
+
+function initGame(){
+  gameCanvas=document.getElementById('ow-canvas');
+  ctx=gameCanvas.getContext('2d');
+  resizeGame();
+  window.addEventListener('resize',resizeGame);
+  document.addEventListener('keydown',e=>{
+    keys[e.key]=true;
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
+  });
+  document.addEventListener('keyup',e=>{keys[e.key]=false;});
+  updateSidePanel();
+  gameLoop();
+}
+
+function resizeGame(){
+  const wrap=document.getElementById('poke-wrap');
+  const sw=220;// sidebar width
+  const aw=wrap.clientWidth-sw;
+  const ah=wrap.clientHeight;
+  const tw=Math.floor(aw/TS);const th=Math.floor(ah/TS);
+  gameCanvas.width=tw*TS;gameCanvas.height=th*TS;
+}
+
+function gameLoop(){
+  if(!inBattle){handleInput();renderWorld();}
+  requestAnimationFrame(gameLoop);
+}
+
+function handleInput(){
+  if(moveDelay>0){moveDelay--;return;}
+  let dx=0,dy=0;
+  if(keys['ArrowUp']||keys['w']){dy=-1;player.dir=1;}
+  else if(keys['ArrowDown']||keys['s']){dy=1;player.dir=0;}
+  else if(keys['ArrowLeft']||keys['a']){dx=-1;player.dir=2;}
+  else if(keys['ArrowRight']||keys['d']){dx=1;player.dir=3;}
+  if(dx!==0||dy!==0){
+    const nx=player.tx+dx,ny=player.ty+dy;
+    if(nx>=0&&nx<MAPW&&ny>=0&&ny<MAPH){
+      const tile=MAP[ny][nx];
+      if(tile!==2&&tile!==3&&tile!==4){
+        player.tx=nx;player.ty=ny;
+        player.frame=(player.frame+1)%4;
+        moveDelay=8;
+        if(tile===1){// tall grass
+          grassSteps++;
+          if(grassSteps>=1&&Math.random()<0.15){
+            grassSteps=0;triggerEncounter();
+          }
+        }
+      }
+    }
+  }
+}
+
+function renderWorld(){
+  if(!ctx)return;
+  const cw=gameCanvas.width,ch=gameCanvas.height;
+  const visW=Math.floor(cw/TS),visH=Math.floor(ch/TS);
+  // Camera center on player
+  let camX=player.tx-Math.floor(visW/2);
+  let camY=player.ty-Math.floor(visH/2);
+  camX=Math.max(0,Math.min(MAPW-visW,camX));
+  camY=Math.max(0,Math.min(MAPH-visH,camY));
+  waterAnim=(waterAnim+0.02)%1;
+  ctx.clearRect(0,0,cw,ch);
+  // Draw tiles
+  for(let ty=camY;ty<camY+visH+1&&ty<MAPH;ty++){
+    for(let tx=camX;tx<camX+visW+1&&tx<MAPW;tx++){
+      const px=(tx-camX)*TS,py=(ty-camY)*TS;
+      drawTile(ctx,MAP[ty][tx],px,py,waterAnim);
+    }
+  }
+  // Draw player
+  const px=(player.tx-camX)*TS,py=(player.ty-camY)*TS;
+  drawPlayer(ctx,px,py,player.dir,player.frame);
+}
+
+function drawTile(ctx,tile,px,py,wa){
+  switch(tile){
+    case 0:// path
+      ctx.fillStyle='#c8b87a';ctx.fillRect(px,py,TS,TS);
+      ctx.fillStyle='rgba(0,0,0,0.05)';ctx.fillRect(px,py,TS,1);ctx.fillRect(px,py,1,TS);break;
+    case 1:// tall grass
+      ctx.fillStyle='#3a7a28';ctx.fillRect(px,py,TS,TS);
+      ctx.fillStyle='#4a9a34';
+      for(let i=0;i<4;i++){ctx.fillRect(px+i*8+2,py+10,3,14);ctx.fillRect(px+i*8+5,py+6,2,10);}
+      ctx.fillStyle='#2d6020';ctx.fillRect(px,py+TS-4,TS,4);break;
+    case 2:// water
+      const wc=Math.sin(wa*Math.PI*2+px*0.1)*10;
+      ctx.fillStyle=`rgb(${40+wc},${100+wc},${200+wc})`;ctx.fillRect(px,py,TS,TS);
+      ctx.fillStyle='rgba(255,255,255,0.15)';
+      ctx.fillRect(px+4,py+6+Math.sin(wa*6+px)*3,22,2);
+      ctx.fillRect(px+8,py+18+Math.sin(wa*6+py)*3,14,2);break;
+    case 3:// tree
+      ctx.fillStyle='#1e4010';ctx.fillRect(px,py,TS,TS);
+      ctx.fillStyle='#6b4226';ctx.fillRect(px+13,py+20,6,12);
+      ctx.fillStyle='#2a5a18';ctx.fillRect(px+4,py+8,24,18);
+      ctx.fillStyle='#3a7a24';ctx.fillRect(px+8,py+2,16,14);
+      ctx.fillStyle='#4a9a30';ctx.fillRect(px+12,py+0,8,8);
+      ctx.fillStyle='rgba(0,0,0,0.2)';ctx.fillRect(px,py,4,TS);ctx.fillRect(px,py,TS,4);break;
+    case 4:// house
+      ctx.fillStyle='#9a9a9a';ctx.fillRect(px,py,TS,TS);
+      ctx.fillStyle='#cc4444';ctx.fillRect(px,py,TS,16);
+      ctx.fillStyle='#aa3333';ctx.fillRect(px,py+12,TS,4);
+      ctx.fillStyle='#8a7a6a';ctx.fillRect(px+8,py+18,16,14);
+      ctx.fillStyle='#aad8f8';ctx.fillRect(px+4,py+14,10,9);ctx.fillRect(px+18,py+14,10,9);
+      ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(px+9,py+14,1,9);break;
+    case 5:// flower path
+      ctx.fillStyle='#c8b87a';ctx.fillRect(px,py,TS,TS);
+      ctx.fillStyle='#e8c820';ctx.fillRect(px+6,py+12,4,4);ctx.fillRect(px+20,py+18,4,4);
+      ctx.fillStyle='#e82050';ctx.fillRect(px+14,py+6,4,4);
+      ctx.fillStyle='#20e840';ctx.fillRect(px+8,py+22,3,3);break;
+    case 6:// sand
+      ctx.fillStyle='#e8d89a';ctx.fillRect(px,py,TS,TS);break;
+    default:
+      ctx.fillStyle='#333';ctx.fillRect(px,py,TS,TS);
+  }
+}
+
+function drawPlayer(ctx,px,py,dir,frame){
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.25)';ctx.beginPath();ctx.ellipse(px+16,py+30,9,3,0,0,Math.PI*2);ctx.fill();
+  // Shoes
+  ctx.fillStyle='#222';
+  if(frame%2===0){ctx.fillRect(px+8,py+26,7,5);ctx.fillRect(px+17,py+26,7,5);}
+  else{ctx.fillRect(px+6,py+27,7,4);ctx.fillRect(px+19,py+27,7,4);}
+  // Pants
+  ctx.fillStyle='#2244bb';ctx.fillRect(px+9,py+20,14,8);
+  // Body
+  ctx.fillStyle='#cc2222';ctx.fillRect(px+8,py+13,16,10);
+  // Arms
+  ctx.fillStyle='#f0c898';
+  if(frame===0){ctx.fillRect(px+4,py+13,5,9);ctx.fillRect(px+23,py+13,5,9);}
+  else if(frame===1){ctx.fillRect(px+4,py+16,5,9);ctx.fillRect(px+23,py+11,5,9);}
+  else if(frame===2){ctx.fillRect(px+4,py+13,5,9);ctx.fillRect(px+23,py+13,5,9);}
+  else{ctx.fillRect(px+4,py+11,5,9);ctx.fillRect(px+23,py+16,5,9);}
+  // Head
+  ctx.fillStyle='#f0c898';ctx.fillRect(px+10,py+6,12,10);
+  // Hat
+  ctx.fillStyle='#cc2222';ctx.fillRect(px+8,py+3,16,6);
+  ctx.fillStyle='#882222';ctx.fillRect(px+8,py+8,16,2);
+  ctx.fillStyle='#cc2222';ctx.fillRect(px+6,py+7,20,3);
+  // Eyes/face by direction
+  ctx.fillStyle='#333';
+  if(dir===0){ctx.fillRect(px+12,py+11,2,2);ctx.fillRect(px+18,py+11,2,2);}
+  else if(dir===1){ctx.fillRect(px+12,py+9,2,1);ctx.fillRect(px+18,py+9,2,1);}
+  else if(dir===2){ctx.fillRect(px+12,py+10,2,2);}
+  else{ctx.fillRect(px+18,py+10,2,2);}
+}
+
+// ── BATTLE ──
+function triggerEncounter(){
+  if(!starterPoke||inBattle)return;
+  // Pick random Pokémon
+  const id=Math.floor(Math.random()*100)+1;
+  const name=PNAMES[id-1];
+  const type=getType(id);
+  const level=Math.max(2,starterPoke.level-2+Math.floor(Math.random()*5));
+  const maxHp=20+level*3+Math.floor(Math.random()*10);
+  wildPoke={id,name,type,level,maxHp,hp:maxHp,moves:getMoves(type),atk:8+level,def:5+Math.floor(level*.5)};
+  pokedex.seen[id]=name;
+  updateDex();
+  inBattle=true;
+  showBattle();
+}
+
+function showBattle(){
+  const b=document.getElementById('battle');
+  b.classList.add('on');
+  b.focus();
+  // Update UI
+  document.getElementById('bt-ename').textContent='Wildes '+wildPoke.name.toUpperCase();
+  document.getElementById('bt-elv').textContent='Lv.'+wildPoke.level;
+  document.getElementById('bt-esprite').src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+wildPoke.id+'.png';
+  document.getElementById('bt-esprite').classList.remove('bt-slide-in');
+  void document.getElementById('bt-esprite').offsetWidth;
+  document.getElementById('bt-esprite').classList.add('bt-slide-in');
+  updatePlayerHUD();
+  updateEnemyHUD();
+  // Back sprite
+  const psp=document.getElementById('bt-psprite');
+  psp.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/'+starterPoke.id+'.png';
+  setBtText(`Ein wildes ${wildPoke.name.toUpperCase()} ist aufgetaucht!`,showMainMenu,1400);
+}
+
+function updatePlayerHUD(){
+  document.getElementById('bt-pname2').textContent=starterPoke.name.toUpperCase();
+  document.getElementById('bt-plv').textContent='Lv.'+starterPoke.level;
+  const pct=Math.max(0,starterPoke.hp/starterPoke.maxHp*100);
+  const fill=document.getElementById('bt-phpfill');fill.style.width=pct+'%';
+  fill.style.background=pct>50?'#0f0':pct>20?'#ff0':'#f00';
+  document.getElementById('bt-phpnum').textContent=Math.max(0,starterPoke.hp)+'/'+starterPoke.maxHp;
+}
+function updateEnemyHUD(){
+  const pct=Math.max(0,wildPoke.hp/wildPoke.maxHp*100);
+  const fill=document.getElementById('bt-ehpfill');fill.style.width=pct+'%';
+  fill.style.background=pct>50?'#0f0':pct>20?'#ff0':'#f00';
+  document.getElementById('bt-ehpnum').textContent=Math.max(0,wildPoke.hp)+'/'+wildPoke.maxHp;
+}
+
+let btTypTimer=null;
+function setBtText(txt,cb,delay){
+  // Typewriter
+  if(btTypTimer)clearTimeout(btTypTimer);
+  const el=document.getElementById('bt-text');
+  el.textContent='';let i=0;
+  document.getElementById('bt-actions').innerHTML='';
+  function type(){
+    if(i<txt.length){el.textContent+=txt[i++];btTypTimer=setTimeout(type,22);}
+    else if(cb){btTypTimer=setTimeout(cb,delay||800);}
+  }
+  type();
+}
+
+function showMainMenu(){
+  document.getElementById('bt-actions').innerHTML=`<div class="bt-menu">
+    <button class="bt-mbtn" onclick="showMoves()">⚔ KAMPF</button>
+    <button class="bt-mbtn" onclick="useBag()">🎒 BEUTEL</button>
+    <button class="bt-mbtn" onclick="showPokemon()">🔴 POKEMON</button>
+    <button class="bt-mbtn" onclick="runAway()">🏃 FLIEHEN</button>
+  </div>`;
+  document.getElementById('bt-text').textContent='Was soll '+starterPoke.name.toUpperCase()+' tun?';
+}
+function showMoves(){
+  const moves=starterPoke.moves;
+  document.getElementById('bt-actions').innerHTML=`
+    <div class="bt-moves">
+      ${moves.map((m,i)=>`<button class="bt-move move-${m.ty}" onclick="useMoveIdx(${i})">
+        ${m.name}<div class="bt-move-type">Typ: ${m.ty}</div>
+        <span class="bt-move-pp">${m.pp}/${m.maxpp}</span>
+      </button>`).join('')}
+    </div>
+    <div class="bt-movebottom"><button onclick="showMainMenu()" style="font-family:inherit;font-size:8px;background:none;border:none;cursor:pointer;color:#888">← ZURÜCK</button></div>`;
+  document.getElementById('bt-text').textContent='Wähle eine Attacke!';
+}
+function useMoveIdx(i){
+  if(turnActive)return;turnActive=true;
+  const move=starterPoke.moves[i];
+  if(move.pp<=0){setBtText('Keine PP mehr!',showMainMenu,1000);turnActive=false;return;}
+  move.pp--;
+  // Player attacks
+  let dmg=0;
+  if(move.pwr>0){
+    const eff=typeEff(move.ty,wildPoke.type);
+    dmg=Math.max(1,Math.floor((starterPoke.atk*move.pwr/wildPoke.def/5)+Math.random()*3));
+    if(eff>=2)dmg=Math.floor(dmg*2);
+    else if(eff<=0.5)dmg=Math.floor(dmg*0.5);
+    else if(eff===0)dmg=0;
+    wildPoke.hp=Math.max(0,wildPoke.hp-dmg);
+  }
+  document.getElementById('bt-actions').innerHTML='';
+  let effTxt=typeEff(move.ty,wildPoke.type)>=2?' Es ist sehr effektiv!':typeEff(move.ty,wildPoke.type)<=0.5?' Es ist nicht sehr effektiv.':'';
+  updateEnemyHUD();
+  // Animate enemy sprite shake
+  const esp=document.getElementById('bt-esprite');
+  esp.style.animation='shake .3s';setTimeout(()=>esp.style.animation='',400);
+  if(wildPoke.hp<=0){
+    setBtText(`${starterPoke.name.toUpperCase()} setzt ${move.name} ein!${effTxt} Wildes ${wildPoke.name.toUpperCase()} wurde besiegt!`,()=>{gainExp(wildPoke.level*10+Math.floor(Math.random()*20));},1000);
+    turnActive=false;return;
+  }
+  setBtText(`${starterPoke.name.toUpperCase()} setzt ${move.name} ein!${effTxt}`,()=>{
+    // Enemy attacks
+    const emove=wildPoke.moves[Math.floor(Math.random()*wildPoke.moves.length)];
+    let edmg=0;
+    if(emove.pwr>0){
+      const eeff=typeEff(emove.ty,starterPoke.type);
+      edmg=Math.max(1,Math.floor((wildPoke.atk*emove.pwr/starterPoke.def/5)+Math.random()*3));
+      if(eeff>=2)edmg=Math.floor(edmg*2);else if(eeff<=0.5)edmg=Math.floor(edmg*0.5);
+    }
+    starterPoke.hp=Math.max(0,starterPoke.hp-edmg);
+    updatePlayerHUD();
+    const psp=document.getElementById('bt-psprite');
+    psp.style.animation='shake .3s';setTimeout(()=>psp.style.animation='',400);
+    if(starterPoke.hp<=0){
+      setBtText(`Wildes ${wildPoke.name.toUpperCase()} setzt ${emove.name} ein! ${starterPoke.name.toUpperCase()} wurde besiegt!`,endBattle,1200);
+    } else {
+      setBtText(`Wildes ${wildPoke.name.toUpperCase()} setzt ${emove.name} ein!`,showMainMenu,1000);
+    }
+    turnActive=false;
+  },1200);
+}
+function gainExp(xp){
+  setBtText(`${starterPoke.name.toUpperCase()} hat ${xp} Erfahrungspunkte erhalten!`,()=>{
+    starterPoke.exp+=xp;
+    if(starterPoke.exp>=starterPoke.expNext){
+      starterPoke.level++;starterPoke.exp=0;starterPoke.expNext=Math.floor(starterPoke.expNext*1.3);
+      starterPoke.maxHp+=6;starterPoke.hp=Math.min(starterPoke.hp+8,starterPoke.maxHp);
+      starterPoke.atk+=2;starterPoke.def+=1;
+      updatePlayerHUD();
+      setBtText(`${starterPoke.name.toUpperCase()} ist jetzt Level ${starterPoke.level}!`,endBattle,1400);
+    } else {endBattle();}
+  },1200);
+}
+function useBag(){
+  document.getElementById('bt-actions').innerHTML=`<div class="bt-menu">
+    <button class="bt-mbtn" onclick="throwBall()">🔴 Pokéball (${bag.ball})</button>
+    <button class="bt-mbtn" onclick="usePotion()">💊 Trank (${bag.potion})</button>
+    <button class="bt-mbtn" onclick="showMainMenu()">← Zurück</button>
+    <button class="bt-mbtn" style="opacity:.4;cursor:not-allowed">Leer</button>
+  </div>`;
+}
+function throwBall(){
+  if(bag.ball<=0){setBtText('Keine Pokébälle mehr!',showMainMenu,1000);return;}
+  bag.ball--;document.getElementById('bag-ball').textContent=bag.ball;
+  document.getElementById('bt-actions').innerHTML='';
+  // Ball animation
+  const ball=document.createElement('div');ball.className='bt-ball';ball.textContent='🔴';
+  document.getElementById('battle').appendChild(ball);
+  ball.style.animation='bounce .8s ease';
+  setTimeout(()=>{
+    ball.style.animation='shake .5s';
+    const hp=wildPoke.hp/wildPoke.maxHp;
+    const catchRate=Math.random()<(1.2-hp)*0.7;
+    if(catchRate){
+      ball.style.animation='flash .3s 3';
+      setTimeout(()=>{ball.remove();catchPokemon();},1200);
+    } else {
+      setTimeout(()=>{
+        ball.style.animation='';ball.remove();
+        setBtText(`Oh nein! ${wildPoke.name.toUpperCase()} ist ausgebrochen!`,()=>{
+          const em=wildPoke.moves[Math.floor(Math.random()*wildPoke.moves.length)];
+          const edmg=em.pwr>0?Math.max(1,Math.floor(wildPoke.atk*em.pwr/starterPoke.def/5)):0;
+          starterPoke.hp=Math.max(0,starterPoke.hp-edmg);updatePlayerHUD();
+          setBtText(`Wildes ${wildPoke.name.toUpperCase()} setzt ${em.name} ein!`,showMainMenu,900);
+        },1000);
+      },1600);
+    }
+  },900);
+}
+function catchPokemon(){
+  pokedex.caught[wildPoke.id]=wildPoke.name;
+  updateDex();
+  updateHubDexCount();
+  setBtText(`${wildPoke.name.toUpperCase()} wurde gefangen! Für den Pokédex registriert!`,endBattle,1800);
+}
+function usePotion(){
+  if(bag.potion<=0){setBtText('Keine Tränke mehr!',showMainMenu,1000);return;}
+  bag.potion--;document.getElementById('bag-potion').textContent=bag.potion;
+  const heal=Math.min(20,starterPoke.maxHp-starterPoke.hp);
+  starterPoke.hp+=heal;updatePlayerHUD();
+  setBtText(`${starterPoke.name.toUpperCase()} wurde um ${heal} KP geheilt!`,showMainMenu,1000);
+}
+function showPokemon(){setBtText(`${starterPoke.name.toUpperCase()} kämpft!`,showMainMenu,800);}
+function runAway(){
+  if(Math.random()<0.7){setBtText('Entkommen! Du bist geflüchtet!',endBattle,1000);}
+  else{setBtText('Entkommen fehlgeschlagen!',showMainMenu,1000);}
+}
+function endBattle(){
+  if(btTypTimer)clearTimeout(btTypTimer);
+  document.getElementById('battle').classList.remove('on');
+  inBattle=false;wildPoke=null;turnActive=false;
+  starterPoke.hp=Math.max(1,starterPoke.hp);
+  updateSidePanel();
+  setOwMsg('Du bist wieder sicher!');
+}
+function updateSidePanel(){
+  if(!starterPoke)return;
+  document.getElementById('ow-pname').textContent=starterPoke.name+' Lv.'+starterPoke.level;
+  const pct=starterPoke.hp/starterPoke.maxHp*100;
+  const fill=document.getElementById('ow-hpfill');fill.style.width=pct+'%';
+  fill.style.background=pct>50?'#0f0':pct>20?'#ff0':'#f00';
+  document.getElementById('ow-hpnum').textContent='KP: '+starterPoke.hp+'/'+starterPoke.maxHp;
+}
+function setOwMsg(txt){document.getElementById('ow-msg').textContent=txt;}
+function updateDex(){
+  const el=document.getElementById('dex-list');
+  const caught=Object.keys(pokedex.caught);
+  const seen=Object.keys(pokedex.seen);
+  const ids=[...new Set([...caught,...seen])].sort((a,b)=>a-b);
+  if(ids.length===0){el.innerHTML='<div style="font-size:7px;color:#555;padding:4px">Noch kein Eintrag</div>';return;}
+  el.innerHTML=ids.map(id=>{
+    const isCaught=!!pokedex.caught[id];
+    const name=pokedex.caught[id]||pokedex.seen[id];
+    return `<div class="ow-dex-entry">
+      <img class="ow-dex-img" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png" alt="${name}" style="${isCaught?'':'filter:brightness(0)'}">
+      <span class="${isCaught?'dex-caught':'dex-seen'}">#${String(id).padStart(3,'0')} ${isCaught?name:'???'}</span>
+    </div>`;
+  }).join('');
+}
+function updateHubDexCount(){
+  const el=document.querySelector('.sv.p');
+  if(el)el.textContent=Object.keys(pokedex.caught).length;
+}
+// Keyboard for battle
+document.addEventListener('keydown',e=>{
+  if(inBattle&&(e.key===' '||e.key==='Enter')&&!turnActive){
+    const menu=document.getElementById('bt-actions');
+    if(menu.innerHTML==='')showMainMenu();
+  }
+});
+</script>
+</body>
+</html>
